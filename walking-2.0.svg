@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="304" viewBox="0 0 960 304" role="img" aria-labelledby="title desc">
+  <title id="title">Walking performance on the same Black Forest route</title>
+  <desc id="desc">The optional extra frame raised average FPS from 110.39 to 122.82. The 1% low rose from 58.62 to 63.47. Default settings averaged 110.99 FPS.</desc>
+  <rect width="960" height="304" rx="18" fill="#0e1c28"/>
+  <g font-family="Segoe UI, Helvetica, Arial, sans-serif" fill="#edf6fa">
+    <text x="32" y="44" font-size="25" font-weight="700">Walking in the Black Forest</text>
+    <text x="926" y="43" font-size="17" text-anchor="end" fill="#b9cbd9">Two 60-second walks per setting</text>
+    <path d="M32 65H928M32 246H928" stroke="#314655"/>
+    <g font-size="16" font-weight="600" fill="#b9cbd9">
+      <text x="32" y="96">Settings</text>
+      <text x="276" y="96">Average FPS</text>
+      <text x="620" y="96">1% low FPS</text>
+    </g>
+    <text x="32" y="135" font-size="19" font-weight="600" fill="#9eb7cb">1.0</text>
+    <rect x="276" y="121" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="276" y="121" width="188.52" height="14" rx="5" fill="#9eb7cb"/>
+    <text x="578" y="135" font-size="20" text-anchor="end" font-weight="700">110.39</text>
+    <rect x="620" y="121" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="620" y="121" width="100.10" height="14" rx="5" fill="#9eb7cb"/>
+    <text x="922" y="135" font-size="20" text-anchor="end" font-weight="700">58.62</text>
+    <text x="32" y="178" font-size="19" font-weight="600" fill="#92c8f4">2.0 default</text>
+    <rect x="276" y="164" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="276" y="164" width="189.54" height="14" rx="5" fill="#92c8f4"/>
+    <text x="578" y="178" font-size="20" text-anchor="end" font-weight="700">110.99</text>
+    <rect x="620" y="164" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="620" y="164" width="101.45" height="14" rx="5" fill="#92c8f4"/>
+    <text x="922" y="178" font-size="20" text-anchor="end" font-weight="700">59.41</text>
+    <text x="32" y="221" font-size="19" font-weight="600" fill="#5de7ca">2.0 with extra frame</text>
+    <rect x="276" y="207" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="276" y="207" width="209.74" height="14" rx="5" fill="#5de7ca"/>
+    <text x="578" y="221" font-size="20" text-anchor="end" font-weight="700">122.82</text>
+    <rect x="620" y="207" width="222" height="14" rx="5" fill="#203645"/>
+    <rect x="620" y="207" width="108.39" height="14" rx="5" fill="#5de7ca"/>
+    <text x="922" y="221" font-size="20" text-anchor="end" font-weight="700">63.47</text>
+    <text x="32" y="280" font-size="16" fill="#b9cbd9">Closed solo game  ·  1080p  ·  240 Hz  ·  RTX 4070 Ti</text>
+    <text x="926" y="280" font-size="16" text-anchor="end" fill="#b9cbd9">Same scale, 0 to 130 FPS</text>
+  </g>
+</svg>

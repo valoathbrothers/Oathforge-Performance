@@ -1,6 +1,21 @@
-# Oathforge Performance 1.0 review guide
+# Oathforge Performance 2.0 review guide
 
-Start with the [manifest](manifest.json) and the [DLL verification steps](BUILD.md). The distribution contains one plugin DLL and one [configuration file](config/oathforge.performance.cfg). The production code lives in [src](src). The [test programs](tests) compile separately.
+Package `2.0.0` contains one client plugin, `OathforgePerformance.dll`. Its BepInEx identity is `oathforge.performance` and internal version is `0.1.9`. See the [manifest](manifest.json) and [reproduction steps](BUILD.md).
+
+## Changes since 1.0
+
+| Feature | Scope | What remains live |
+| --- | --- | --- |
+| [Ship query buffers](src/ShipScratch.cs) | ValheimRAFT 5.1.4, reviewed vehicle module and physics methods | Every layer lookup, cast, hit and component query. Each active cast has a separate result array. A cleared array can be reused on the same thread after a normal return. |
+| [Daily trader checks](src/TraderScan.cs) | Traders Extended 2.0.6 on a supported closed solo session | Every network record, alias resolution and prefab lookup. Only a non-trader identity can be reused, within one synchronous pass. A different object, alias change or possible interaction invalidates reuse. Original logic sets balances and dates. |
+| [Epic Loot](src/Plugin.cs) | Reviewed 0.16.4 helper in addition to the existing path | Version, module and hook checks precede the animation event shortcut. |
+| [Optional frame queue](src/FrameQueue.cs) | Closed solo, tested Windows game and Unity modules, D3D11, at least 144 Hz, VSync 1, no application cap | Resolution and all quality controls remain unchanged. [FrameLease](src/FrameLease.cs) only manages the transition from two queued frames to three. It relinquishes ownership on a conflicting change and restores the prior value when eligible. |
+
+**Input latency**
+
+`AllowExtraQueuedFrame` defaults to false. On the tester's 240 Hz display the optional mode improved throughput. GPU fence observations took roughly 5.6 ms longer. That is a reason to expect potentially slower input response. There was no physical display or mouse-to-screen measurement. This feature adjusts how much work can be in progress. It does not invent, duplicate or skip frames.
+
+The code checks method and assembly identity and declines unknown inputs. The checks cannot predict every runtime modification or future build. Switching off a feature takes effect at next game launch.
 
 ## Where to look
 
@@ -30,30 +45,13 @@ The plugin attempts to release these settings on focus loss, leaving the eligibl
 
 ## Files and data
 
-BepInEx loads `BepInEx/plugins/OathforgePerformance.dll` and reads or generates `BepInEx/config/oathforge.performance.cfg`. The packaged configuration is included here for comparison. Diagnostics use the BepInEx log. The plugin keeps reusable buffers in memory and does not build a persistent asset cache. It does not replace game or mod DLLs on disk, download executable code or implement a save-file writer. Ordinary gameplay still saves through Valheim.
+BepInEx loads `BepInEx/plugins/OathforgePerformance.dll` and reads or generates `BepInEx/config/oathforge.performance.cfg`. On a fresh profile BepInEx creates defaults. Existing configurations are left to the loader, so package installation does not ship a replacement settings file. Diagnostics use the BepInEx log. The plugin keeps reusable buffers in memory and does not build a persistent asset cache. It does not replace game or mod DLLs on disk, download executable code or implement a save-file writer. Ordinary gameplay still saves through Valheim.
 
-## Walk comparison
 
-The test used two disposable copies of one local world and character. Performance ran first, then the same route without Performance. Both runs kept the same public Oathforge Startup test build, gameplay mods, ValPerfMonitor and other instrumentation. The same settings were recorded at 1920 × 1080, high shadow resolution, shadow distance 150, four cascades, LOD 5, HDR, deferred rendering, FOV 65 and VSync 1. No additional FPS cap was set.
+## Verification and limits
 
-Each walk covered about 128 metres across ten out-and-back legs in a single Black Forest zone with mist. Both started roughly 46 seconds after spawn. The stationary warm-up was excluded because the monitor was installing probes. No walking frames were removed.
+See the [benchmark report](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/BENCHMARKS.md) for separate default and optional results.
 
-| Measure | Off | On |
-| --- | ---: | ---: |
-| Frames | 5,109 | 5,691 |
-| Average FPS | 85.13 | 94.84 |
-| 1% low FPS | 28.10 | 35.12 |
-| 99th percentile frame | 24.26 ms | 19.51 ms |
-| Longest frame | 110.02 ms | 64.02 ms |
-| Frames over 33.33 ms | 16 | 13 |
-| Frames over 50 ms | 8 | 4 |
+The local review used copies of the Oathforge Tester profile. The loader, content inventory, walk, group fight, boss effects, transient trader records, queue restoration and baseline warnings are separate checks. An unchanged item list does not check every recipe, animation or mod interaction. A fight with a boss that stays at range does not verify melee damage or loot. The test character, temporary fixtures, controller and measurement tools belong to the lab. None are part of the package.
 
-Average FPS is the frame count divided by elapsed seconds. The 1% low is 1,000 divided by the mean duration in milliseconds of the slowest 1% of frames, rounding the frame count up. The [chart](frame-times.svg) groups frames by their starting time in three-second intervals. The last interval includes the frame crossing 60 seconds.
-
-## Limits and known issues
-
-- All 56 entries without Performance and all 57 with it loaded. Both sessions returned to the menu and exited. Each recorded 30 BepInEx warnings and 13 missing-script messages in Unity. Neither recorded a loader error or an uncaught Unity exception.
-- Both runs included warnings about a turret shader and a possible multiplayer conflict involving AutomaticFuel. The walk did not reproduce or resolve those issues. The comparison cannot isolate the cause of shared warnings.
-- Performance initially activated 13 optimizations and skipped 11. The MagicPlugin summon check later reported a conflict and reverted. The solo worker settings were restored on exit.
-- The lists of 3,383 items, 9,983 prefabs and 1,745 recipes matched before and after the walks. Registration checks cannot establish the behavior of every mod.
-- This pair did not cover multiplayer, boats, boss fights or generating new zones. Unchanged graphics settings do not establish identical rendering in every scene. Long frames still occurred.
+The DLL contains no private Startup code, dependency binaries, asset cache or test harness. These test results apply to one Windows machine in closed solo play. Multiplayer behavior, other GPUs, input latency and unchanged behavior of future game and mod releases are not guaranteed.

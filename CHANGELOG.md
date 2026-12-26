@@ -1,14 +1,23 @@
 # Oathforge Performance
 
-## 1.0 · Experimental release
+## 2.0.0
 
-This first public source snapshot covers the Windows client plugin and the settings shipped with it.
+- Reuse temporary buffers during supported ValheimRAFT ship checks. Collision queries and hit processing still run.
+- Reduce repeated non-trader lookups in Traders Extended during a local daily update. The original merchant logic sets balances and dates.
+- Support the reviewed Epic Loot 0.16.4 animation event handler.
+- Add `AllowExtraQueuedFrame` for supported high-refresh Direct3D 11 solo play. It defaults to `false` because it can add input delay.
+- Let BepInEx generate settings on first launch. The package no longer ships a configuration file.
+- Keep the original graphics settings, VSync and frame rate cap.
 
-- Reuses verified terrain data, scene lists and temporary storage for dungeon room queries.
-- Reduces allocations in supported collision, equipment and keyboard shortcut paths.
-- Adds checks for supported versions of optional mods and for existing runtime patches.
-- Includes opt-out controls for solo worker scheduling and foreground thread priority.
+The [benchmark report](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/BENCHMARKS.md) compares both settings against 1.0. The internal plugin version is 0.1.9.
 
-The [walk comparison](REVIEW.md#walk-comparison) covers one modded solo setup. Long frames remain possible. Multiplayer and new terrain generation need separate testing.
+## 1.0.1
 
-The [build guide](BUILD.md) explains how to verify the packaged DLL.
+- Link the package to its public source and include the changelog.
+
+## 1.0.0
+
+- Reduce repeated work during terrain updates, scene streaming, dungeon room searches, equipment refreshes and contact checks.
+- Add version checks, individual settings and temporary solo scheduling adjustments.
+
+The internal plugin version for 1.0.x is 0.1.8.

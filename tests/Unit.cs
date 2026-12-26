@@ -400,6 +400,18 @@ static class Unit
             Require(Original(held,up)==Original(inspect && held,inspect && up),"idle shortcut gate");
         }
         Require(!InputNames.DeferIdleReads(new List<CodeInstruction>()),"foreign key gate");
+        const string epic="randyknapp.mods.epicloot";
+        Require(Plugin.PackBuild(epic,"0.16.3","0.16.3","old","Handlers")=="old","prior animation module");
+        Require(Plugin.PackBuild(epic,"0.16.4","0.16.3","old","Handlers")=="b26549c0-7263-4a94-8f6f-46f42be22440","reviewed animation module");
+        foreach(string id in new[]{epic,"other"})
+        foreach(string version in new[]{"0.16.4","0.16.5","0.16.4.1"})
+        foreach(string helper in new[]{"Handlers","Horse"}){
+            if(id==epic && version=="0.16.4" && helper=="Handlers")continue;
+            bool blocked=false;
+            try{Plugin.PackBuild(id,version,"0.16.3","old",helper);}
+            catch(NotSupportedException){blocked=true;}
+            Require(blocked,"changed plugin must fall back");
+        }
         Require(Plugin.ShortcutBuild("odinplus.TeleportBoats","0.1.8","0.1.8","old")=="old","prior shortcut");
         Require(Plugin.ShortcutBuild("odinplus.TeleportBoats","0.1.9","0.1.8","old").StartsWith("519694"),"boat");
         Require(Plugin.ShortcutBuild("odinplus.TeleportCarts","0.3.1","0.3.0","old").StartsWith("ff377c"),"cart");

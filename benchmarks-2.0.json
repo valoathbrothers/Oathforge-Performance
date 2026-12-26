@@ -1,0 +1,245 @@
+{
+  "package": "Oathforge_Performance",
+  "plugin_sha256": {
+    "1.0": "962E1C39425F800F9AEE9DAE9FA8EDDA146BAA64D35571D818515DC328C9073D",
+    "2.0": "937B89B2C7328E5EF53610FA8A84E2579414048D85DB84EE1D55FA98F20D2AF5"
+  },
+  "startup_sha256": "7CBEECB6AF61012E754DEF9A2D667AA3D301F2BAE759511714605332092B3968",
+  "runs": {
+    "P001": {
+      "package": "1.0",
+      "extra_queued_frame": false,
+      "menu_seconds": 97.6,
+      "idle": {
+        "frames": 1497,
+        "seconds": 12.002,
+        "fps": 124.725,
+        "low": 66.873,
+        "p99": 13.833,
+        "worst": 17.902,
+        "over33": 0
+      },
+      "walk": {
+        "frames": 6629,
+        "seconds": 60.004,
+        "fps": 110.476,
+        "low": 60.221,
+        "p99": 14.696,
+        "worst": 32.168,
+        "over33": 0
+      }
+    },
+    "P004": {
+      "package": "1.0",
+      "extra_queued_frame": false,
+      "menu_seconds": 96.868,
+      "idle": {
+        "frames": 1508,
+        "seconds": 12.005,
+        "fps": 125.618,
+        "low": 66.283,
+        "p99": 13.549,
+        "worst": 27.428,
+        "over33": 0
+      },
+      "walk": {
+        "frames": 6619,
+        "seconds": 60.004,
+        "fps": 110.31,
+        "low": 57.015,
+        "p99": 14.865,
+        "worst": 28.656,
+        "over33": 0
+      },
+      "horde": {
+        "frames": 1651,
+        "seconds": 18.004,
+        "fps": 91.703,
+        "low": 39.976,
+        "p99": 19.914,
+        "worst": 51.239,
+        "over33": 2
+      },
+      "boss": {
+        "frames": 2683,
+        "seconds": 24.002,
+        "fps": 111.783,
+        "low": 43.725,
+        "p99": 17.254,
+        "worst": 75.573,
+        "over33": 1
+      }
+    },
+    "P037": {
+      "package": "2.0",
+      "extra_queued_frame": false,
+      "menu_seconds": 97.495,
+      "idle": {
+        "frames": 1498,
+        "seconds": 12.001,
+        "fps": 124.822,
+        "low": 61.673,
+        "p99": 13.812,
+        "worst": 25.885,
+        "over33": 0
+      },
+      "walk": {
+        "frames": 6695,
+        "seconds": 60.01,
+        "fps": 111.565,
+        "low": 60.966,
+        "p99": 14.569,
+        "worst": 32.947,
+        "over33": 0
+      },
+      "horde": {
+        "frames": 1667,
+        "seconds": 18.006,
+        "fps": 92.58,
+        "low": 40.648,
+        "p99": 19.924,
+        "worst": 38.584,
+        "over33": 2
+      },
+      "boss": {
+        "frames": 2932,
+        "seconds": 24.0,
+        "fps": 122.165,
+        "low": 56.006,
+        "p99": 14.879,
+        "worst": 33.59,
+        "over33": 1
+      }
+    },
+    "P039": {
+      "package": "2.0",
+      "extra_queued_frame": false,
+      "menu_seconds": 96.973,
+      "idle": {
+        "frames": 1499,
+        "seconds": 12.008,
+        "fps": 124.837,
+        "low": 61.562,
+        "p99": 13.676,
+        "worst": 28.903,
+        "over33": 0
+      },
+      "walk": {
+        "frames": 6626,
+        "seconds": 60.007,
+        "fps": 110.421,
+        "low": 57.85,
+        "p99": 14.852,
+        "worst": 29.505,
+        "over33": 0
+      },
+      "horde": {
+        "frames": 1610,
+        "seconds": 18.002,
+        "fps": 89.434,
+        "low": 38.942,
+        "p99": 21.13,
+        "worst": 51.085,
+        "over33": 1
+      },
+      "boss": {
+        "frames": 2781,
+        "seconds": 24.003,
+        "fps": 115.861,
+        "low": 60.798,
+        "p99": 14.306,
+        "worst": 34.325,
+        "over33": 1
+      }
+    },
+    "P035": {
+      "package": "2.0",
+      "extra_queued_frame": true,
+      "menu_seconds": 99.254,
+      "idle": {
+        "frames": 1862,
+        "seconds": 12.001,
+        "fps": 155.155,
+        "low": 93.831,
+        "p99": 9.925,
+        "worst": 14.463,
+        "over33": 0
+      },
+      "walk": {
+        "frames": 7417,
+        "seconds": 60.005,
+        "fps": 123.607,
+        "low": 62.243,
+        "p99": 14.327,
+        "worst": 40.536,
+        "over33": 1
+      },
+      "horde": {
+        "frames": 1934,
+        "seconds": 18.006,
+        "fps": 107.406,
+        "low": 45.909,
+        "p99": 16.357,
+        "worst": 53.083,
+        "over33": 2
+      },
+      "boss": {
+        "frames": 3389,
+        "seconds": 24.006,
+        "fps": 141.174,
+        "low": 63.02,
+        "p99": 13.247,
+        "worst": 32.937,
+        "over33": 0
+      }
+    },
+    "P036": {
+      "package": "2.0",
+      "extra_queued_frame": true,
+      "menu_seconds": 96.681,
+      "idle": {
+        "frames": 1792,
+        "seconds": 12.002,
+        "fps": 149.307,
+        "low": 79.795,
+        "p99": 10.231,
+        "worst": 33.839,
+        "over33": 1
+      },
+      "walk": {
+        "frames": 7323,
+        "seconds": 60.009,
+        "fps": 122.031,
+        "low": 64.703,
+        "p99": 14.191,
+        "worst": 30.994,
+        "over33": 0
+      },
+      "horde": {
+        "frames": 1931,
+        "seconds": 18.002,
+        "fps": 107.267,
+        "low": 45.455,
+        "p99": 16.076,
+        "worst": 49.343,
+        "over33": 3
+      },
+      "boss": {
+        "frames": 3406,
+        "seconds": 24.003,
+        "fps": 141.9,
+        "low": 66.744,
+        "p99": 11.318,
+        "worst": 28.869,
+        "over33": 0
+      }
+    }
+  },
+  "units": {
+    "low": "1% low FPS",
+    "p99": "99th percentile frame time in milliseconds",
+    "worst": "Longest frame in milliseconds",
+    "over33": "Number of frames over 33.33 milliseconds",
+    "seconds": "Elapsed seconds rounded to three decimal places"
+  }
+}

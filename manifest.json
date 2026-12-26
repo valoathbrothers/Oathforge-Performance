@@ -1,8 +1,8 @@
 {
   "name": "Oathforge_Performance",
-  "version_number": "1.0.0",
-  "website_url": "",
-  "description": "reduces repeated work during exploration, terrain updates and object loading to help smooth frame times without lowering graphics settings. Experimental Windows build for Valheim.",
+  "version_number": "2.0.0",
+  "website_url": "https://github.com/valoathbrothers/Oathforge-Performance",
+  "description": "Reduces repeated work in modded Valheim without lowering graphics settings. Includes ship and trader optimizations and an optional frame queue for high-refresh solo play. Experimental Windows client plugin.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

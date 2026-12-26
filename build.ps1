@@ -1,4 +1,4 @@
-# Oathforge Performance 1.0. Build locally without installing or launching Valheim.
+# Oathforge Performance 0.1.9. Build locally without installing or launching Valheim.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
@@ -10,7 +10,7 @@ param(
     [switch]$CheckIntegrations
 )
 $ErrorActionPreference='Stop'
-$expected='962E1C39425F800F9AEE9DAE9FA8EDDA146BAA64D35571D818515DC328C9073D'
+$expected='937B89B2C7328E5EF53610FA8A84E2579414048D85DB84EE1D55FA98F20D2AF5'
 $managed=(Resolve-Path -LiteralPath (Join-Path $Game 'valheim_Data\Managed')).Path
 $Core=(Resolve-Path -LiteralPath $Core).Path
 $inputs=@('SoftReferenceableAssets','assembly_valheim','assembly_utils','UnityEngine',
@@ -22,7 +22,7 @@ foreach($file in (@($Csc)+$inputs)){
 }
 $src=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -File -Filter '*.cs' |
        Sort-Object Name | ForEach-Object FullName)
-if($CheckRelease -and $src.Count -ne 22){throw 'Expected the 22 source files from Oathforge Performance 1.0.'}
+if($CheckRelease -and $src.Count -ne 26){throw 'Expected 26 reviewed 0.1.9 source files.'}
 $flags=@('/nologo','/deterministic+','/optimize+','/warnaserror+')+@($inputs | ForEach-Object {"/r:$_"})
 $out=[IO.Directory]::CreateDirectory($OutputDirectory).FullName
 $dll=Join-Path $out 'OathforgePerformance.dll'
@@ -32,7 +32,7 @@ $hash=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
 Write-Output "SHA-256 $hash"
 if($CheckRelease){
     if($hash -cne $expected){throw 'The DLL differs from the package. Check the compiler and reference versions in BUILD.md.'}
-    Write-Output 'Verified the Oathforge Performance 1.0 DLL.'
+    Write-Output 'Verified the Oathforge Performance 0.1.9 DLL.'
 }
 if($Test){
     $unit=Join-Path $out 'Unit.exe'
@@ -40,6 +40,11 @@ if($Test){
     if($LASTEXITCODE){throw 'Unit tests failed to compile.'}
     & $unit $Core $managed
     if($LASTEXITCODE){throw 'Unit tests failed.'}
+    $leases=Join-Path $out 'FrameLeaseTests.exe'
+    & $Csc @flags /target:exe "/out:$leases" "$PSScriptRoot\src\FrameLease.cs" "$PSScriptRoot\tests\FrameLeaseTests.cs"
+    if($LASTEXITCODE){throw 'Frame lease checks did not compile'}
+    & $leases
+    if($LASTEXITCODE){throw 'Frame lease checks failed'}
 }
 if($CheckIntegrations){
     # Optional. Load only trusted, locally installed references from the documented versions.
@@ -60,4 +65,16 @@ if($CheckIntegrations){
     [IO.File]::WriteAllText("$out\Check.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
     & dotnet $runner $Core $managed @fixtures
     if($LASTEXITCODE){throw 'The integration checks failed. Check the versions of the local assemblies.'}
+
+    $optional=foreach($name in 'TradersExtended','ValheimVehicles'){
+        $matchesForName=@(Get-ChildItem -LiteralPath $plugins -File -Filter "$name.dll" -Recurse)
+        if($matchesForName.Count -ne 1){throw "The optional checks need one instance of $name.dll"}
+        $matchesForName[0].FullName
+    }
+    $testHooks=Join-Path $out 'ObservedIntegrations.exe'
+    & $Csc @flags "/r:$Core\Mono.Cecil.dll" /target:exe "/out:$testHooks" "$PSScriptRoot\src\TraderScan.cs" "$PSScriptRoot\src\ShipScratch.cs" "$PSScriptRoot\tests\ObservedIntegrations.cs"
+    if($LASTEXITCODE){throw 'The trader and ship tests did not compile'}
+    [IO.File]::WriteAllText("$out\ObservedIntegrations.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
+    & dotnet $testHooks $Core $managed @optional
+    if($LASTEXITCODE){throw 'Trader or ship checks failed'}
 }

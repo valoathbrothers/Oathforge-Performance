@@ -8,13 +8,13 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("Oathforge Performance")]
 [assembly: AssemblyProduct("Oathforge Performance")]
-[assembly: AssemblyVersion("0.1.8.0")]
-[assembly: AssemblyFileVersion("0.1.8.0")]
-[assembly: AssemblyInformationalVersion("0.1.8")]
+[assembly: AssemblyVersion("0.1.9.0")]
+[assembly: AssemblyFileVersion("0.1.9.0")]
+[assembly: AssemblyInformationalVersion("0.1.9")]
 
 namespace OathforgePerformance
 {
-    [BepInPlugin(Id,"Oathforge Performance","0.1.8")]
+    [BepInPlugin(Id,"Oathforge Performance","0.1.9")]
     public sealed class Plugin:BaseUnityPlugin
     {
         public const string Id="oathforge.performance";
@@ -22,6 +22,7 @@ namespace OathforgePerformance
         const string Game="b3cf4adf-0876-4019-8324-77f50fd4f5af";
         private Harmony patches;
         private readonly SoloWorkers workers=new SoloWorkers();
+        private readonly FrameQueue frames=new FrameQueue();
         static readonly Func<KeyCode,bool> ReadKey=k=>UnityInput.Current.GetKey(k);
         static long modifierCalls, unchanged;
         private bool EnabledFor(string key,string description)
@@ -36,6 +37,15 @@ namespace OathforgePerformance
                 if(Application.isBatchMode || Chainloader.PluginInfos.ContainsKey("valheimmods.ValPerfPatcher"))
                 { Logger.LogInfo("Inactive on batch clients and with ValPerfPatcher.");return; }
                 patches=new Harmony(Id);
+                if(Chainloader.PluginInfos.ContainsKey("zolantris.ValheimRAFT") &&
+                   EnabledFor("ShipQueryBuffers","Reuse cleared storage for supported ship checks. Keep every collision query."))
+                    Try("ShipQueryBuffers",()=>ShipScratch.Install(patches));
+                if(Chainloader.PluginInfos.ContainsKey("shudnal.TradersExtended") &&
+                   EnabledFor("DailyTraderChecks","Avoid repeated name checks for non-traders during one solo day update."))
+                    Try("DailyTraderChecks",()=>TraderScan.Install(patches));
+                if(Config.Bind("Optimizations","AllowExtraQueuedFrame",false,
+                   "Optional for high refresh D3D11 solo play with VSync. A third queued frame may improve FPS but can add input delay. Does not change VSync or image quality. Restart to change.").Value)
+                    Try("ExtraQueuedFrame",frames.Arm);
                 bool returns=EnabledFor("RoomReturn","Test brief single-player reuse of rooms containing only inert network templates and fresh terrain leaves.");
                 if(Chainloader.PluginInfos.ContainsKey("RustyMods.Seasonality") &&
                    EnabledFor("SeasonalRemoval","Find the exact registered seasonal component before its normal ordered removal."))
@@ -380,9 +390,9 @@ namespace OathforgePerformance
             }
         }
 
-        private void LateUpdate(){RoomReturn.Tick();workers.Tick();}
-        private void OnDisable(){workers.Release();}
-        private void OnApplicationFocus(bool focused){if(!focused)workers.Release();}
+        private void LateUpdate(){RoomReturn.Tick();workers.Tick();frames.Tick();}
+        private void OnDisable(){workers.Release();frames.Release();}
+        private void OnApplicationFocus(bool focused){if(!focused){workers.Release();frames.Release();}}
 
         private void Scene(Type type,string name,string edit,Func<bool> applied)
         {
@@ -426,12 +436,21 @@ namespace OathforgePerformance
             Pack("randyknapp.mods.epicloot","0.16.3","56d9b7ee-ff22-4e70-83e5-f84c96a431ba","EpicLoot.AnimationSpeedManager","wrapper",
                  nameof(PackWork.Handlers),"Call every animation handler in order without allocating a closure.");
         }
+        // An exact plugin version selects a reviewed module. Verify checks its identity
+        // and patch owners before the instruction checks in PackWork run.
+        internal static string PackBuild(string id,string actual,string prior,string build,string helper)
+        {
+            if(actual==prior)return build;
+            if(id=="randyknapp.mods.epicloot" && helper==nameof(PackWork.Handlers) && actual=="0.16.4")
+                return "b26549c0-7263-4a94-8f6f-46f42be22440";
+            throw new NotSupportedException("unsupported plugin version");
+        }
         private void Pack(string id,string version,string build,string type,string name,string helper,string description)
         {
             if(!Chainloader.PluginInfos.TryGetValue(id,out var info) || !EnabledFor(helper,description))return;
             Try(helper,()=>{
-                if(info.Instance==null || info.Metadata.Version.ToString()!=version)
-                    throw new NotSupportedException("unsupported plugin version");
+                if(info.Instance==null)throw new NotSupportedException("plugin instance unavailable");
+                build=PackBuild(id,info.Metadata.Version.ToString(),version,build,helper);
                 var t=info.Instance.GetType().Assembly.GetType(type,true);
                 var method=AccessTools.DeclaredMethod(t,name);
                 Verify(method,build);
@@ -606,6 +625,10 @@ namespace OathforgePerformance
         private void OnApplicationQuit()
         {
             workers.Release();
+            frames.Release();
+            Logger.LogInfo(frames.State());
+            Logger.LogInfo(ShipScratch.Report());
+            Logger.LogInfo(TraderScan.Report());
             Logger.LogInfo("Solo thread raised="+workers.Raised+" returned="+workers.Returned+" declined="+workers.Declined);
             Logger.LogInfo("Solo workers original="+workers.Original+" chosen="+workers.Chosen+" applied="+workers.Applied+
                 " restored="+workers.Restored+" conflicts="+workers.Conflicts+" failures="+workers.Failures);
@@ -655,7 +678,7 @@ namespace OathforgePerformance
                 " floats="+Streaming.Floats+" modifierChecks="+modifierCalls+
                 " names="+InputNames.Calls+" nameHits="+InputNames.Reused+" unchangedBindings="+unchanged);
         }
-        private void StopPatches(){ ContactBuffer.Clear(); EquipmentLists.Clear(); SummonInput.Clear(); TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Enabled=false; Wave.Clear(); RoomReturn.Clear(); SurfaceBasis.Clear(); ZonePaths.Reset(); if(patches!=null){patches.UnpatchSelf();patches=null;} }
+        private void StopPatches(){ frames.Release(); ShipScratch.Clear(); ContactBuffer.Clear(); EquipmentLists.Clear(); SummonInput.Clear(); TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Enabled=false; Wave.Clear(); RoomReturn.Clear(); SurfaceBasis.Clear(); ZonePaths.Reset(); if(patches!=null){patches.UnpatchSelf();patches=null;} }
         private void OnDestroy(){ StopPatches(); }
     }
 }
