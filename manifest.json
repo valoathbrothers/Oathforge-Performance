@@ -1,0 +1,9 @@
+{
+  "name": "Oathforge_Performance",
+  "version_number": "1.0.0",
+  "website_url": "",
+  "description": "reduces repeated work during exploration, terrain updates and object loading to help smooth frame times without lowering graphics settings. Experimental Windows build for Valheim.",
+  "dependencies": [
+    "denikson-BepInExPack_Valheim-5.4.2360"
+  ]
+}

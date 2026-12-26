@@ -1,0 +1,8 @@
+# Preserve the source bytes used by the deterministic compiler and the packaged settings.
+*.cs -text whitespace=cr-at-eol
+*.cfg -text whitespace=cr-at-eol,-blank-at-eof
+*.png binary
+manifest.json -text whitespace=cr-at-eol
+*.md text eol=lf
+*.svg text eol=lf
+*.ps1 text eol=lf

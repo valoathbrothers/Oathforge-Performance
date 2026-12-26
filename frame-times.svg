@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="450" viewBox="0 0 960 450" role="img" aria-labelledby="title desc">
+  <title id="title">Oathforge Performance 1.0 in a 60-second Black Forest walk</title>
+  <desc id="desc">One walk with the plugin, one without. Average FPS rose from 85.13 to 94.84 and the slowest one percent improved from 28.10 to 35.12 FPS. Frames longer than 50 milliseconds fell from eight to four. Each plotted point represents three seconds.</desc>
+  <rect x="1" y="1" width="958" height="448" rx="16" fill="#101b22" stroke="#30434b"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#f3f8fa">
+    <text x="36" y="45" font-weight="700" font-size="25">Black Forest walk</text>
+    <text x="36" y="73" fill="#b5c3cb" font-size="17">60 seconds per run · 1080p · Solo</text>
+    <g font-size="17" font-weight="600">
+      <path d="M543 43h38" stroke="#66e3dc" stroke-width="4"/>
+      <circle cx="562" cy="43" r="4" fill="#66e3dc"/>
+      <text x="593" y="49" fill="#81ece2">Performance on</text>
+      <path d="M758 43h36" stroke="#F7BF76" stroke-width="3.4" stroke-dasharray="7 4"/>
+      <text x="805" y="49" fill="#ffcd90">Off</text>
+    </g>
+    <text x="36" y="100" font-size="14" fill="#b5c3cb" font-weight="600">FPS</text>
+    <g fill="#bacbd4" font-size="15" text-anchor="end">
+      <path d="M88 111.0H916" stroke="#30414b"/><text x="72" y="116.0">110</text>
+      <path d="M88 144.6H916" stroke="#30414b"/><text x="72" y="149.6">100</text>
+      <path d="M88 178.2H916" stroke="#30414b"/><text x="72" y="183.2">90</text>
+      <path d="M88 211.8H916" stroke="#30414b"/><text x="72" y="216.8">80</text>
+      <path d="M88 245.4H916" stroke="#30414b"/><text x="72" y="250.4">70</text>
+      <path d="M88 279.0H916" stroke="#30414b"/><text x="72" y="284.0">60</text>
+    </g>
+    <g fill="#bacbd4" font-size="15" text-anchor="middle">
+      <text x="88.0" y="304">0 s</text>
+      <text x="253.6" y="304">12 s</text>
+      <text x="419.2" y="304">24 s</text>
+      <text x="584.8" y="304">36 s</text>
+      <text x="750.4" y="304">48 s</text>
+      <text x="916.0" y="304">60 s</text>
+    </g>
+    <polyline points="108.7,150.5 150.1,186.1 191.5,259.8 232.9,174.6 274.3,173.8 315.7,155.9 357.1,173.0 398.5,168.5 439.9,189.5 481.3,165.1 522.7,172.4 564.1,174.0 605.5,180.2 646.9,195.1 688.3,191.8 729.7,234.1 771.1,232.8 812.5,234.5 853.9,249.0 895.3,230.3" fill="none" stroke="#F7BF76" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 6"/>
+
+    <polyline points="108.7,120.1 150.1,146.4 191.5,217.8 232.9,158.5 274.3,141.3 315.7,134.8 357.1,141.6 398.5,152.9 439.9,149.0 481.3,151.6 522.7,138.8 564.1,169.5 605.5,166.6 646.9,178.2 688.3,180.6 729.7,175.2 771.1,182.2 812.5,177.0 853.9,179.7 895.3,177.0" fill="none" stroke="#66e3dc" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="108.7" cy="120.1" r="3.7" fill="#66e3dc"/>
+    <circle cx="150.1" cy="146.4" r="3.7" fill="#66e3dc"/>
+    <circle cx="191.5" cy="217.8" r="3.7" fill="#66e3dc"/>
+    <circle cx="232.9" cy="158.5" r="3.7" fill="#66e3dc"/>
+    <circle cx="274.3" cy="141.3" r="3.7" fill="#66e3dc"/>
+    <circle cx="315.7" cy="134.8" r="3.7" fill="#66e3dc"/>
+    <circle cx="357.1" cy="141.6" r="3.7" fill="#66e3dc"/>
+    <circle cx="398.5" cy="152.9" r="3.7" fill="#66e3dc"/>
+    <circle cx="439.9" cy="149.0" r="3.7" fill="#66e3dc"/>
+    <circle cx="481.3" cy="151.6" r="3.7" fill="#66e3dc"/>
+    <circle cx="522.7" cy="138.8" r="3.7" fill="#66e3dc"/>
+    <circle cx="564.1" cy="169.5" r="3.7" fill="#66e3dc"/>
+    <circle cx="605.5" cy="166.6" r="3.7" fill="#66e3dc"/>
+    <circle cx="646.9" cy="178.2" r="3.7" fill="#66e3dc"/>
+    <circle cx="688.3" cy="180.6" r="3.7" fill="#66e3dc"/>
+    <circle cx="729.7" cy="175.2" r="3.7" fill="#66e3dc"/>
+    <circle cx="771.1" cy="182.2" r="3.7" fill="#66e3dc"/>
+    <circle cx="812.5" cy="177.0" r="3.7" fill="#66e3dc"/>
+    <circle cx="853.9" cy="179.7" r="3.7" fill="#66e3dc"/>
+    <circle cx="895.3" cy="177.0" r="3.7" fill="#66e3dc"/>
+    <path d="M36 326H924M332 348V395M638 348V395" stroke="#37474f"/>
+    <g text-anchor="middle">
+      <text x="180" y="356" font-size="17" fill="#d2dfe5">Average FPS</text>
+      <text x="180" y="389" font-weight="700" font-size="26"><tspan fill="#ffcd90">85.13</tspan><tspan fill="#bacbd4"> → </tspan><tspan fill="#81ece2">94.84</tspan></text>
+    </g>
+    <g text-anchor="middle">
+      <text x="483" y="356" font-size="17" fill="#d2dfe5">1% low FPS</text>
+      <text x="483" y="389" font-weight="700" font-size="26"><tspan fill="#ffcd90">28.10</tspan><tspan fill="#bacbd4"> → </tspan><tspan fill="#81ece2">35.12</tspan></text>
+    </g>
+    <g text-anchor="middle">
+      <text x="786" y="356" font-size="17" fill="#d2dfe5">Frames over 50 ms</text>
+      <text x="786" y="389" font-weight="700" font-size="26"><tspan fill="#ffcd90">8</tspan><tspan fill="#bacbd4"> → </tspan><tspan fill="#81ece2">4</tspan></text>
+    </g>
+    <text x="480" y="428" fill="#b5c3cb" text-anchor="middle" font-size="15">One pair of walks on the same PC. Points show 3-second averages. Results vary by scene and setup.</text>
+  </g>
+</svg>
