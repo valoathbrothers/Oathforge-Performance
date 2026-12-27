@@ -43,7 +43,7 @@ namespace OathforgePerformance
             if(Ownership==null)return false;
             var h=Harmony.GetPatchInfo(Ownership);
             if(h==null || h.Owners.Count==0)return true;
-            if(h.Owners.Count!=1 || h.Prefixes.Count!=1 || h.Transpilers.Count!=0 ||
+            if(h.Owners.Count!=1 || h.Prefixes.Count!=1 || h.Transpilers.Count!=0 || h.ILManipulators.Count!=0 ||
                h.Postfixes.Count!=0 || h.Finalizers.Count!=0)return false;
             var method=h.Prefixes[0].PatchMethod;
             if(method==null || method.Module.ModuleVersionId!=new Guid("b564285b-f97a-48ae-9e19-7f1ecc86165d") ||
@@ -60,7 +60,9 @@ namespace OathforgePerformance
         {
             var info=Harmony.GetPatchInfo(Target);
             if(info==null || info.Owners.Count!=1 || info.Owners[0]!=Plugin.Id ||
-               info.Transpilers.Count!=1 || info.Prefixes.Count+info.Postfixes.Count+info.Finalizers.Count!=0)return false;
+               info.Transpilers.Count!=1 || info.Transpilers[0].owner!=Plugin.Id ||
+               !Equals(info.Transpilers[0].PatchMethod,typeof(SummonInput).GetMethod(nameof(Rewrite),BindingFlags.NonPublic|BindingFlags.Static)) ||
+               info.ILManipulators.Count!=0 || info.Prefixes.Count+info.Postfixes.Count+info.Finalizers.Count!=0)return false;
             foreach(var method in Required)
                 if(Harmony.GetPatchInfo(method)?.Owners.Count>0)return false;
             if(filters==null || !OwnerHook())return false;
@@ -118,7 +120,7 @@ namespace OathforgePerformance
             // Harmony normalizes short branches. Check both encodings and
             // verify each destination. This build has one guarded scan followed by an independent
             // saddle section. Both branches join before its first instruction.
-            if(b.Count!=215 || Binding==null || generator==null ||
+            if(b.Count!=215 || Target==null || Binding==null || generator==null ||
                (b[8].opcode!=OpCodes.Brtrue && b[8].opcode!=OpCodes.Brtrue_S) || !(b[8].operand is Label start) ||
                b[9].opcode!=OpCodes.Ret || b[10].labels.Count!=1 || !b[10].labels.Contains(start) ||
                b[10].blocks.Count!=0 || !b[10].Calls(typeof(Character).GetMethod("GetAllCharacters",declared,null,Type.EmptyTypes,null)) ||

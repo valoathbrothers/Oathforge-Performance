@@ -26,12 +26,14 @@ namespace OathforgePerformance
         const string SeasonModule="d36925aa-6665-489d-8477-a7bf469ab3f5";
         static readonly Guid seasonBuild=new Guid(SeasonModule);
         internal static bool Seasonal,ColorsEnabled=true;
+        internal static bool SinglePostfix(Patches info) =>
+            info!=null && info.Postfixes.Count==1 && info.Prefixes.Count==0 && info.Transpilers.Count==0 &&
+            info.Finalizers.Count==0 && info.ILManipulators.Count==0;
         static bool KnownPalette(MethodInfo biome)
         {
             var patches=Harmony.GetPatchInfo(biome);
             if(patches==null || patches.Owners.Count==0)return true;
-            if(patches.Prefixes.Count!=0 || patches.Transpilers.Count!=0 ||
-               patches.Finalizers.Count!=0 || patches.Postfixes.Count!=1)return false;
+            if(!SinglePostfix(patches))return false;
             var post=patches.Postfixes[0].PatchMethod;
             if(post==null || post.Name!="Postfix" || post.Module.ModuleVersionId!=seasonBuild ||
                post.DeclaringType?.FullName!="Seasonality.TerrainController+Heightmap_GetBiomeColor_Patch" ||

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+  <title id="title">Walking FPS</title>
+  <desc id="desc">Walking averaged 110.99, 122.82 and 128.37 FPS.</desc>
+  <rect width="960" height="300" rx="16" fill="#0e1b29"/>
+  <g fill="#edf4fc" font-family="Segoe UI, Arial, sans-serif">
+    <text x="36" y="48" font-weight="700" font-size="29">Walking FPS</text>
+    <text x="924" y="46" text-anchor="end" font-weight="600" font-size="18" fill="#eac381">Higher is better</text>
+    <text x="36" y="102" font-weight="600" font-size="21">2.0 default</text>
+    <rect x="219" y="80" width="502.78" height="30" rx="4" fill="#6992b0"/>
+    <text x="735.78" y="102" font-size="22" font-weight="700">110.99 FPS</text>
+    <text x="36" y="160" font-weight="600" font-size="21">2.0 extra frame</text>
+    <rect x="219" y="138" width="556.37" height="30" rx="4" fill="#67cfcd"/>
+    <text x="789.37" y="160" font-size="22" font-weight="700">122.82 FPS</text>
+    <text x="36" y="218" font-weight="600" font-size="21">3.0 default</text>
+    <rect x="219" y="196" width="581.52" height="30" rx="4" fill="#f3c379"/>
+    <text x="814.52" y="218" font-size="22" font-weight="700">128.37 FPS</text>
+    <text x="36" y="271" font-size="18" fill="#bbcddd">Closed solo game  ·  Two walks per setting  ·  Startup 1.0 throughout</text>
+  </g>
+</svg>

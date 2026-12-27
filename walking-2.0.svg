@@ -32,7 +32,7 @@
     <rect x="620" y="207" width="222" height="14" rx="5" fill="#203645"/>
     <rect x="620" y="207" width="108.39" height="14" rx="5" fill="#5de7ca"/>
     <text x="922" y="221" font-size="20" text-anchor="end" font-weight="700">63.47</text>
-    <text x="32" y="280" font-size="16" fill="#b9cbd9">Closed solo game  ·  1080p  ·  240 Hz  ·  RTX 4070 Ti</text>
+    <text x="32" y="280" font-size="16" fill="#b9cbd9">Closed solo game  ·  Historical 2.0 comparison</text>
     <text x="926" y="280" font-size="16" text-anchor="end" fill="#b9cbd9">Same scale, 0 to 130 FPS</text>
   </g>
 </svg>

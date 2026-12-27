@@ -1,63 +1,46 @@
-# Build Oathforge Performance 2.0
+# Reproduce Oathforge Performance 3.0.0
 
-The package is **2.0.0**. BepInEx reports internal build **0.1.9**. Use the corresponding source snapshot to reproduce the plugin.
+Use your own Valheim and BepInEx installation. No game files, other mods or reference libraries are included. The script builds offline and does not launch Valheim or install the DLL.
 
-## Reference build
+## Reference versions
 
-| Component | Tested version |
+| Component | Version |
 | --- | --- |
-| Client | Valheim 1.0.32 on 64-bit Windows |
-| Unity | 6000.0.85f2 |
+| Valheim | Windows client 1.0.32 |
+| Unity | 6000.0.85.11544624 as reported by BepInEx |
 | BepInExPack Valheim | 5.4.2360 with loader 5.4.23.6 |
-| Compiler | Visual Studio 2022 Build Tools, Roslyn 4.14.0-3.26424.7 (a528c90a) |
+| C# compiler | Visual Studio 2022 Build Tools, Roslyn 4.14.0-3.26424.7 (a528c90a) |
 
-Use your own local installation of Valheim and BepInEx. The build reads `0Harmony` and `BepInEx` from the profile's `BepInEx/core` folder. It reads `assembly_valheim`, `assembly_utils`, `SoftReferenceableAssets`, `netstandard`, `UnityEngine` and Unity's Core, Physics and AI modules from `valheim_Data/Managed`.
+## Compile and test
 
-## Compile and verify
-
-Open PowerShell in the repository root and replace the two example paths. The first folder contains `valheim.exe`. The second contains `BepInEx.dll`.
+From the repository root in PowerShell 7, replace the two example paths with the game directory and the directory containing `BepInEx.dll`.
 
 ```powershell
-$game = 'D:\SteamLibrary\steamapps\common\Valheim'
+$game = 'D:\Games\Valheim'
 $core = 'D:\ValheimProfile\BepInEx\core'
 .\build.ps1 -Game $game -Core $core -CheckRelease -Test
 ```
 
-[build.ps1](build.ps1) compiles the 26 files in [src](src) in filename order. It creates `build/OathforgePerformance.dll` and, with `-Test`, separate offline test programs. It does not install the plugin, launch the game or open saves. Use `-Csc` to select a different path to the .NET Framework Roslyn compiler.
+The script compiles all 29 C# files in [src](src) in filename order. `-Csc` selects another path to the .NET Framework Roslyn compiler. `-CheckRelease` verifies the output against the tested SHA-256. Different compilers or reference versions may produce different bytes.
 
-**Expected SHA-256 for the packaged plugin**
-
-```text
-937B89B2C7328E5EF53610FA8A84E2579414048D85DB84EE1D55FA98F20D2AF5
-```
-
-`-CheckRelease` fails on a different hash. Compare the compiler, reference DLLs and original source bytes before investigating a mismatch. For development builds you can omit this check. To inspect the DLL extracted from the distribution ZIP, run the following from its extracted root.
-
-```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\plugins\OathforgePerformance.dll'
-```
-
-## Offline tests
-
-[Unit.cs](tests/Unit.cs) exercises terrain scheduling, navigation, object data, inputs, equipment buffers, scheduling conditions and fallback paths. The reference run passed 263,300 checks. [FrameLeaseTests.cs](tests/FrameLeaseTests.cs) exercises 570,284 state transitions and assertions, including external changes, failed writes and release on loss of eligibility. These tests use the game and loader references listed above. They require no gameplay mods.
-
-### Optional integration checks
-
-The following command also inspects specific game methods and supported plugin versions. Use a **separate test profile** with trusted local assemblies. It requires the .NET 8 runtime, `Mono.Cecil.dll` from BepInEx and one copy of each of these DLLs in the profile's `BepInEx/plugins` tree.
-
-| File | Tested version |
+| File | Expected SHA-256 |
 | --- | --- |
-| `MagicPlugin.dll` | 1.0.0 |
-| `AdventureBackpacks.dll` | 2.4.12.0 |
-| `ValheimVehicles.dll` | 3.7.2 (ValheimRAFT 5.1.4) |
-| `TradersExtended.dll` | 2.0.6 |
-| `TeleportBoats.dll` | 0.1.9 |
-| `TeleportCarts.dll` | 0.3.1 |
+| `build/OathforgePerformance.dll` | `4EB4563D8F7722693F70CA46DC2ACDFE6108C0D8A6E6E86A0B40391BC4214330` |
+
+The standard check runs the unit, integration ownership and frame queue tests. The tests use local game and loader references. They do not measure GPU timing or require a running world.
+
+## Optional mod fixtures
+
+Use only trusted, isolated test fixtures. These checks may load the supplied assemblies. The following example assumes a reviewed test installation.
 
 ```powershell
-.\build.ps1 -Game $game -Core $core -CheckRelease -Test -CheckIntegrations
+$plugins = Join-Path (Split-Path -Parent $core) 'plugins'
+$epic = Join-Path $plugins 'RandyKnapp-EpicLoot\EpicLoot.dll'
+.\build.ps1 -Game $game -Core $core -CheckRelease -Test -CheckIntegrations -EpicLootFixture $epic
 ```
 
-[CheckShape.ps1](tests/CheckShape.ps1) reads module metadata and method instructions. [CommandTest.cs](tests/CommandTest.cs) loads assemblies with .NET, checks the original paths and tests deliberately changed instruction lists in memory. [ObservedIntegrations.cs](tests/ObservedIntegrations.cs) verifies the ship and trader method shapes, fallback on changed branches, collision handling and nested buffer usage. Its 350,118 assertions use locally installed assemblies. No third-party plugin binaries are included here.
+The optional integration suite needs .NET 8, Mono.Cecil and one matching copy of each tested plugin under the sibling `plugins` directory. The reference set used AdventureBackpacks 2.4.12, MagicPlugin 2.2.2, ValheimRAFT 5.1.4, TeleportBoats 0.1.9, TeleportCarts 0.3.1, Traders Extended 2.0.6 and Epic Loot 0.16.4. `-CheckIntegrations` also compiles a standalone getter test. It does not run that executable automatically. `-EpicLootFixture` runs the separate handler proof.
 
-The shortcut test specifically exercises the newer idle-input path. The older boat 0.1.8 and cart 0.3.0 builds do not provide the same test inputs. Omit `-CheckIntegrations` if you lack a matching profile. A declined optimization or an unmatched test input alone does not establish gameplay incompatibility.
+## Distribution
+
+Only `OathforgePerformance.dll` belongs in `BepInEx/plugins`. Leave test programs and references out of the package. [verified.json](verified.json) identifies the tested DLL inside the ZIP. [THUNDERSTORE.md](THUNDERSTORE.md) supplies the package README. See the [review guide](REVIEW.md) and [test results](BENCHMARKS.md).

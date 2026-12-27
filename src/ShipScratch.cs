@@ -17,6 +17,10 @@ namespace OathforgePerformance
         [ThreadStatic] static RaycastHit[] available;
         [ThreadStatic] static string[] names;
         [ThreadStatic] static long created,reused,returned,labelHits;
+        [ThreadStatic] static MethodInfo installing;
+        [ThreadStatic] static int reviews;
+        static MethodInfo getMask,raycast;
+        static volatile bool enabled;
         static bool applied;
         internal static string Report() => "Ship query arrays new="+created+" reused="+reused+" returned="+returned+" oneName="+labelHits;
         internal static RaycastHit[] Rent(int count)
@@ -41,11 +45,27 @@ namespace OathforgePerformance
             Array.Clear(done,0,done.Length);
             available=done;
         }
-        internal static void Clear(){available=null;names=null;}
+        internal static void Clear(){enabled=false;available=null;names=null;reviews=0;}
+
+        // Give observers installed after startup fresh arrays. Check dependencies
+        // on the first call and periodically, never on every hit in the loop.
+        static RaycastHit[] Borrow(int count)
+        {
+            if(enabled && (reviews++ & 4095)==0){
+                try{
+                    if(getMask==null || raycast==null || Harmony.GetPatchInfo(getMask)?.Owners.Count>0 ||
+                       Harmony.GetPatchInfo(raycast)?.Owners.Count>0)Clear();
+                }catch{Clear();}
+            }
+            return enabled?Rent(count):new RaycastHit[count];
+        }
+        static string[] Labels(int count)=>enabled?NameSlot(count):new string[count];
+        static void Return(RaycastHit[] hits){if(enabled)Give(hits);}
 
         internal static void Install(Harmony harmony)
         {
-            if(!Chainloader.PluginInfos.TryGetValue(Id,out var info) || info.Metadata.Version.ToString()!="5.1.4" ||
+            if(!Chainloader.PluginInfos.TryGetValue(Id,out var info) || info?.Instance==null ||
+               info.Metadata.GUID!=Id || info.Metadata.Version.ToString()!="5.1.4" ||
                typeof(RaycastHit).Module.ModuleVersionId!=new Guid("cac413da-cc88-40e8-a163-a80118b45fbf") ||
                typeof(LayerMask).Module.ModuleVersionId!=new Guid("f3cbccc0-a7a6-4989-ab38-1135c726b330"))
                 throw new NotSupportedException("unverified query versions");
@@ -60,19 +80,25 @@ namespace OathforgePerformance
             if(t==null || part==null)throw new NotSupportedException("query unavailable");
             var method=t.GetMethod("HasShipInDirection",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.DeclaredOnly,
                 null,new[]{typeof(Vector3),typeof(Vector3),part.MakeByRefType()},null);
-            if(method==null || method.ReturnType!=typeof(bool) || Harmony.GetPatchInfo(method)?.Owners.Count>0)
+            if(method==null || method.IsGenericMethod || method.ReturnType!=typeof(bool) ||
+               Harmony.GetPatchInfo(method)?.Owners.Count>0)
                 throw new NotSupportedException("unexpected query hook");
             try{
+                Clear();
+                applied=false;
+                installing=method;
                 harmony.Patch(method,transpiler:new HarmonyMethod(typeof(ShipScratch),nameof(Edit)){priority=Priority.Last});
                 if(!applied)throw new NotSupportedException("unexpected query body");
+                enabled=true;
             }catch{
+                Clear();
                 harmony.Unpatch(method,HarmonyPatchType.Transpiler,harmony.Id);
                 throw;
-            }
+            }finally{installing=null;}
         }
         internal static bool Match(List<CodeInstruction> a)
         {
-            if(a==null || a.Count!=53 || a[3].opcode!=OpCodes.Ldc_I4_5 ||
+            if(a==null || a.Count!=53 || a[52].blocks.Count!=0 || a[3].opcode!=OpCodes.Ldc_I4_5 ||
                a[4].opcode!=OpCodes.Newarr || !Equals(a[4].operand,typeof(RaycastHit)) || a[5].opcode!=OpCodes.Stloc_0 ||
                a[8].opcode!=OpCodes.Ldloc_0 || a[9].opcode!=OpCodes.Ldc_R4 || !Equals(a[9].operand,5f) ||
                a[10].opcode!=OpCodes.Ldc_I4_1 || a[11].opcode!=OpCodes.Newarr || !Equals(a[11].operand,typeof(string)) ||
@@ -89,18 +115,34 @@ namespace OathforgePerformance
             for(int i=0;i<52;i++){
                 if(a[i].blocks.Count!=0 || a[i].opcode==OpCodes.Ret)return false;
                 if(i>=3 && i<=18 && a[i].labels.Count!=0)return false;
+                // No additional reader or assignment may let the temporary
+                // result array escape its reviewed lifetime.
+                if((a[i].opcode==OpCodes.Ldloc_0 && i!=8 && i!=27) ||
+                   (a[i].opcode==OpCodes.Stloc_0 && i!=5))return false;
             }
             return true;
         }
-        internal static IEnumerable<CodeInstruction> Edit(IEnumerable<CodeInstruction> source)
+
+        // Only the synchronous patch that passed Install's version and owner
+        // checks may borrow storage. A later Harmony rebuild keeps its input.
+        internal static IEnumerable<CodeInstruction> Edit(IEnumerable<CodeInstruction> source,MethodBase __originalMethod)
+        {
+            var approved=installing;
+            installing=null;
+            if(approved==null || !approved.Equals(__originalMethod)){Clear();return source;}
+            return Rewrite(source);
+        }
+        internal static IEnumerable<CodeInstruction> Rewrite(IEnumerable<CodeInstruction> source)
         {
             applied=false;
             var a=new List<CodeInstruction>(source);
             if(!Match(a))return a;
-            a[4]=new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(Rent),BindingFlags.NonPublic|BindingFlags.Static));
-            a[11]=new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(NameSlot),BindingFlags.NonPublic|BindingFlags.Static));
+            getMask=(MethodInfo)a[16].operand;
+            raycast=(MethodInfo)a[17].operand;
+            a[4]=new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(Borrow),BindingFlags.NonPublic|BindingFlags.Static));
+            a[11]=new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(Labels),BindingFlags.NonPublic|BindingFlags.Static));
             a.Insert(52,new CodeInstruction(OpCodes.Ldloc_0));
-            a.Insert(53,new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(Give),BindingFlags.NonPublic|BindingFlags.Static)));
+            a.Insert(53,new CodeInstruction(OpCodes.Call,typeof(ShipScratch).GetMethod(nameof(Return),BindingFlags.NonPublic|BindingFlags.Static)));
             applied=true;
             return a;
         }

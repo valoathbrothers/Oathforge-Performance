@@ -1,21 +1,13 @@
-# Oathforge Performance 2.0 review guide
+# Oathforge Performance 3.0 code review
 
-Package `2.0.0` contains one client plugin, `OathforgePerformance.dll`. Its BepInEx identity is `oathforge.performance` and internal version is `0.1.9`. See the [manifest](manifest.json) and [reproduction steps](BUILD.md).
+The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.0.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
 
-## Changes since 1.0
+## What changes at runtime
 
-| Feature | Scope | What remains live |
-| --- | --- | --- |
-| [Ship query buffers](src/ShipScratch.cs) | ValheimRAFT 5.1.4, reviewed vehicle module and physics methods | Every layer lookup, cast, hit and component query. Each active cast has a separate result array. A cleared array can be reused on the same thread after a normal return. |
-| [Daily trader checks](src/TraderScan.cs) | Traders Extended 2.0.6 on a supported closed solo session | Every network record, alias resolution and prefab lookup. Only a non-trader identity can be reused, within one synchronous pass. A different object, alias change or possible interaction invalidates reuse. Original logic sets balances and dates. |
-| [Epic Loot](src/Plugin.cs) | Reviewed 0.16.4 helper in addition to the existing path | Version, module and hook checks precede the animation event shortcut. |
-| [Optional frame queue](src/FrameQueue.cs) | Closed solo, tested Windows game and Unity modules, D3D11, at least 144 Hz, VSync 1, no application cap | Resolution and all quality controls remain unchanged. [FrameLease](src/FrameLease.cs) only manages the transition from two queued frames to three. It relinquishes ownership on a conflicting change and restores the prior value when eligible. |
-
-**Input latency**
-
-`AllowExtraQueuedFrame` defaults to false. On the tester's 240 Hz display the optional mode improved throughput. GPU fence observations took roughly 5.6 ms longer. That is a reason to expect potentially slower input response. There was no physical display or mouse-to-screen measurement. This feature adjusts how much work can be in progress. It does not invent, duplicate or skip frames.
-
-The code checks method and assembly identity and declines unknown inputs. The checks cannot predict every runtime modification or future build. Switching off a feature takes effect at next game launch.
+- [FrameQueue](src/FrameQueue.cs) and [FrameLease](src/FrameLease.cs) manage the optional change from two queued frames to three. A fresh installation enables `AllowExtraQueuedFrame`. A saved `false` remains off. Eligibility includes the tested game and Unity builds, a focused closed solo session on Windows, Direct3D 11, at least 144 Hz, VSync count one and an application target of -1. A competing queue change can end ownership.
+- More queued work can improve throughput and add input latency. The plugin does not generate frames. The [benchmarks](BENCHMARKS.md) measure rendering throughput. Mouse-to-display latency was not measured.
+- [PackGuard](src/PackGuard.cs), [LegacyGuard](src/LegacyGuard.cs) and [ShortcutChecks](src/ShortcutChecks.cs) check supported code and other patches. [EpicProof](src/EpicProof.cs) checks the Epic Loot path, including the expected caller. Review [PackWork](src/PackWork.cs) for fallback behavior.
+- [ShipScratch](src/ShipScratch.cs) reuses cleared physics query buffers on the same thread for supported ValheimRAFT calls. [TraderScan](src/TraderScan.cs) limits lookup reuse to a synchronous pass. Original trading logic still sets balances and dates.
 
 ## Where to look
 
@@ -48,10 +40,7 @@ The plugin attempts to release these settings on focus loss, leaving the eligibl
 BepInEx loads `BepInEx/plugins/OathforgePerformance.dll` and reads or generates `BepInEx/config/oathforge.performance.cfg`. On a fresh profile BepInEx creates defaults. Existing configurations are left to the loader, so package installation does not ship a replacement settings file. Diagnostics use the BepInEx log. The plugin keeps reusable buffers in memory and does not build a persistent asset cache. It does not replace game or mod DLLs on disk, download executable code or implement a save-file writer. Ordinary gameplay still saves through Valheim.
 
 
-## Verification and limits
 
-See the [benchmark report](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/BENCHMARKS.md) for separate default and optional results.
+## Scope of verification
 
-The local review used copies of the Oathforge Tester profile. The loader, content inventory, walk, group fight, boss effects, transient trader records, queue restoration and baseline warnings are separate checks. An unchanged item list does not check every recipe, animation or mod interaction. A fight with a boss that stays at range does not verify melee damage or loot. The test character, temporary fixtures, controller and measurement tools belong to the lab. None are part of the package.
-
-The DLL contains no private Startup code, dependency binaries, asset cache or test harness. These test results apply to one Windows machine in closed solo play. Multiplayer behavior, other GPUs, input latency and unchanged behavior of future game and mod releases are not guaranteed.
+The offline checks cover matching and changed code, ownership conflicts, queue restoration and selected mod integrations. They cannot establish compatibility with every future update. See [gameplay results and limitations](BENCHMARKS.md) before drawing conclusions about other hardware or multiplayer.

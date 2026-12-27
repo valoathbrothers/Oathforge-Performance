@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using ThreadPriority=System.Threading.ThreadPriority;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -15,6 +16,126 @@ static class Unit
     {
         if(!condition)throw new Exception(label);
         ++checks;
+    }
+    static void HookLayoutTests()
+    {
+        var method=typeof(EquipmentLists).GetMethod("Rewrite",BindingFlags.Static|BindingFlags.NonPublic);
+        var other=typeof(Unit).GetMethod(nameof(HookLayoutTests),BindingFlags.Static|BindingFlags.NonPublic);
+        Patch Entry(MethodInfo m,string owner)=>new Patch(m,0,owner,Priority.Normal,null,null,false,false,null);
+        var own=Entry(method,Plugin.Id);
+        var extra=Entry(other,"external");
+        Patch[] List(int count)=>Enumerable.Repeat(extra,count).ToArray();
+        Require(!Plugin.SinglePrefix(null) && !Plugin.SceneHooks(null) && !ZonePaths.SinglePostfix(null) &&
+            !EquipmentLists.OwnTarget(null),"missing hook list");
+        for(int pre=0;pre<=3;pre++)
+        for(int post=0;post<=2;post++)
+        for(int tr=0;tr<=2;tr++)
+        for(int fin=0;fin<=2;fin++)
+        for(int il=0;il<=1;il++){
+            var hooks=new Patches(List(pre),List(post),Enumerable.Repeat(own,tr).ToArray(),List(fin),List(il));
+            bool noEdit=tr==0 && il==0;
+            Require(Plugin.SinglePrefix(hooks)==(pre==1 && post==0 && fin==0 && noEdit),"grounding and reset");
+            Require(Plugin.SceneHooks(hooks)==(pre>=1 && pre<=2 && post==0 && fin<=1 && noEdit),"scene recovery");
+            Require(ZonePaths.SinglePostfix(hooks)==(pre==0 && post==1 && fin==0 && noEdit),"palette");
+            Require(EquipmentLists.OwnTarget(hooks)==(tr==1 && pre+post+fin+il==0),"equipment");
+        }
+        foreach(var foreign in new[]{Entry(other,Plugin.Id),Entry(method,"external")})
+            Require(!EquipmentLists.OwnTarget(new Patches(List(0),List(0),new[]{foreign},List(0),List(0))),"foreign equipment callback");
+    }
+    sealed class WorkerSettings:SoloWorkers.ISettings
+    {
+        internal int Current=7,Sets,Resets,ThreadWrites;
+        internal bool KeepCount,KeepPriority,ReadError,SetBeforeError,SetAfterError,ResetAfterError,PriorityAfterError;
+        internal int? Native;
+        internal ThreadPriority Level=ThreadPriority.Normal;
+        public int Count
+        {
+            get{if(ReadError)throw new Exception();return Current;}
+            set{
+                ++Sets;
+                if(SetBeforeError)throw new Exception();
+                Current=value;
+                if(SetAfterError)throw new Exception();
+            }
+        }
+        public void ResetCount(){
+            ++Resets;
+            if(!KeepCount)Current=7;
+            if(ResetAfterError)throw new Exception();
+        }
+        public int NativePriority=>Native??((int)Level-(int)ThreadPriority.Normal);
+        public ThreadPriority Priority
+        {
+            get=>Level;
+            set{
+                ++ThreadWrites;
+                if(!KeepPriority || value!=ThreadPriority.Normal)Level=value;
+                if(PriorityAfterError)throw new Exception();
+            }
+        }
+    }
+    static void WorkerSettingsTests()
+    {
+        var game=typeof(ZNet).Module.ModuleVersionId;
+        var engine=typeof(Unity.Jobs.LowLevel.Unsafe.JobsUtility).Module.ModuleVersionId;
+        Require(SoloWorkers.Supported(game,engine) && !SoloWorkers.Supported(Guid.Empty,engine) &&
+            !SoloWorkers.Supported(game,Guid.Empty) && !SoloWorkers.Supported(engine,game),"game and jobs versions");
+        SoloWorkers Create(WorkerSettings f)=>new SoloWorkers(f){Enabled=true,Foreground=true};
+        var fake=new WorkerSettings();
+        var s=Create(fake);
+        s.Acquire(8,7,false);
+        s.Disarm();s.Acquire(8,7,true);
+        Require(!s.Owns && !s.Enabled && fake.Sets==0 && fake.ThreadWrites==0,"stopped before startup");
+        fake=new WorkerSettings();s=Create(fake);
+        for(int i=0;i<10;i++){
+            s.Acquire(8,7,true);
+            Require(s.Owns && fake.Current==4 && fake.Level==ThreadPriority.AboveNormal,"acquired");
+            s.Release();
+            Require(!s.Owns && s.Enabled && fake.Current==7 && fake.Level==ThreadPriority.Normal,"focus or session restored");
+        }
+        s.Disarm();s.Acquire(8,7,true);
+        Require(!s.Enabled && !s.Owns && s.Applied==10 && s.Restored==10 && s.Raised==10 && s.Returned==10,"permanent shutdown");
+        foreach(bool takeover in new[]{false,true})
+        foreach(bool readError in new[]{false,true}){
+            fake=new WorkerSettings{KeepCount=true,KeepPriority=true};s=Create(fake);
+            s.Acquire(8,7,true);
+            fake.ReadError=readError;
+            s.Disarm();
+            Require(!s.Enabled && s.Owns && s.Failures==2 && fake.Current==4 && fake.Level==ThreadPriority.AboveNormal,"retained failed restores");
+            int resets=fake.Resets,writes=fake.ThreadWrites;
+            if(takeover){fake.Current=6;fake.Level=ThreadPriority.BelowNormal;}
+            fake.ReadError=fake.KeepCount=fake.KeepPriority=false;
+            for(int i=0;i<180;i++)s.Retry();
+            s.Acquire(8,7,true);
+            Require(!s.Owns && fake.Current==(takeover?6:7) && fake.Level==(takeover?ThreadPriority.BelowNormal:ThreadPriority.Normal),"retry after failure");
+            Require(fake.Resets==resets+(takeover?0:1) && fake.ThreadWrites==writes+(takeover?0:1) &&
+                fake.Sets==1 && s.Conflicts==(takeover?2:0),"no foreign writes");
+        }
+        fake=new WorkerSettings{KeepCount=true,KeepPriority=true};s=Create(fake);
+        s.Acquire(8,7,true);s.Disarm();
+        for(int i=0;i<180;i++)s.Retry();
+        Require(s.Owns && fake.Resets==4 && fake.ThreadWrites==5 && s.Failures==8,"three automatic retries");
+        fake.KeepCount=fake.KeepPriority=false;
+        s.Disarm();
+        Require(!s.Owns && s.Returned==1 && s.Restored==1,"later shutdown can still restore");
+        foreach(bool after in new[]{false,true}){
+            fake=new WorkerSettings{SetBeforeError=!after,SetAfterError=after};s=Create(fake);
+            s.Acquire(8,7,true);s.Retry();
+            Require(!s.Enabled && !s.Owns && fake.Current==7 && fake.Resets==(after?1:0) && fake.ThreadWrites==0,
+                "partial application preserves the original count");
+        }
+        fake=new WorkerSettings{ResetAfterError=true};s=Create(fake);
+        s.Acquire(8,7,true);fake.PriorityAfterError=true;s.Release();
+        Require(s.Owns && !s.Enabled && s.Failures==2 && fake.Current==7 && fake.Level==ThreadPriority.Normal,"restore failed after write");
+        s.Retry();
+        Require(!s.Owns && s.Returned==1 && s.Restored==1 && fake.Resets==1 && fake.ThreadWrites==2,"readback confirms completed restores");
+        fake=new WorkerSettings();s=Create(fake);s.Acquire(8,7,true);
+        fake.Native=int.MaxValue;s.Release();
+        Require(s.Owns && s.Failures==1 && fake.Current==7 && fake.ThreadWrites==1,"unknown native priority");
+        fake.Native=-1;s.Retry();
+        Require(!s.Owns && s.Conflicts==1 && fake.ThreadWrites==1,"new native owner retained");
+        fake=new WorkerSettings{Current=6};s=Create(fake);s.Acquire(8,7,true);
+        Require(!s.Enabled && !s.Owns && fake.Sets==0 && fake.ThreadWrites==0,"other worker override");
     }
     static void NavigationChecks()
     {
@@ -150,7 +271,9 @@ static class Unit
             code.Add(new CodeInstruction(OpCodes.Constrained,typeof(KeyCode)));
             code.Add(new CodeInstruction(OpCodes.Callvirt,typeof(object).GetMethod("ToString",Type.EmptyTypes)));
         }
-        var result=new List<CodeInstruction>(InputNames.Rewrite(code));
+        Require(ReferenceEquals(code,InputNames.Rewrite(code,null)),"unknown shortcut owner");
+        Require(ReferenceEquals(code,InputNames.Rewrite(code,typeof(object).GetMethod("ToString",Type.EmptyTypes))),"unrelated shortcut method");
+        var result=new List<CodeInstruction>(InputNames.RewriteBody(code));
         Require(result.Count==code.Count,"length");
         for(int i=0;i<n;i++){
             Require(result[2*i].opcode==(n==3?OpCodes.Nop:OpCodes.Constrained),"prefix");
@@ -436,6 +559,9 @@ static class Unit
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     static void Run()
     {
+        PackGuardTests.Run();
+        HookLayoutTests();
+        WorkerSettingsTests();
         for(int cores=1;cores<=32;cores++)
         for(int current=0;current<=16;current++)
         for(int maximum=0;maximum<=16;maximum++){

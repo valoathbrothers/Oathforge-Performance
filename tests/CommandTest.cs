@@ -77,13 +77,17 @@ static class CommandTest
         var get=loader.GetMethod("GetInstructions",opts,null,new[]{typeof(ILGenerator),typeof(MethodBase)},null);
         var il=new DynamicMethod("inspectGate",typeof(void),Type.EmptyTypes).GetILGenerator();
         var original=(System.Collections.Generic.List<CodeInstruction>)get.Invoke(helper,new object[]{il,m});
-        foreach(int damage in new[]{0,1,2,3,4,5}){
+        foreach(int damage in new[]{0,1,2,3,4,5,6,7,8,9}){
             var code=original.Select(x=>new CodeInstruction(x)).ToList();
             if(damage==1)code[19].operand=null;
             if(damage==2)code[23].operand=code[19].operand;
             if(damage==3)code[46].labels.Clear();
             if(damage==4)code[25].labels.Add(il.DefineLabel());
             if(damage==5)code[43].operand=il.DefineLabel();
+            if(damage==6)code[19].opcode=OpCodes.Ldftn;
+            if(damage==7)code[22].opcode=OpCodes.Ldftn;
+            if(damage==8)code[23].operand=typeof(object).GetMethod("ToString",Type.EmptyTypes);
+            if(damage==9)code[18].operand=typeof(string).GetProperty("Length").GetGetMethod();
             if(InputNames.DeferIdleReads(code)!=(damage==0))throw new Exception("Invalid decision for "+typeName+" "+damage);
             if(damage!=0)continue;
             var order=Enumerable.Range(0,17).Concat(Enumerable.Range(25,21)).Concat(Enumerable.Range(17,8)).Concat(Enumerable.Range(46,139)).ToArray();
@@ -95,7 +99,12 @@ static class CommandTest
                 if(!code[38].labels.Contains((Label)code[site].operand))throw new Exception("Key read bypass");
             if(code[37].opcode!=OpCodes.Ret || code[46].labels.Count!=0)throw new Exception("Unexpected gate return");
         }
-        System.Console.WriteLine(typeName+" retained all three active branches and rejected five modified layouts.");
+        var first=InputNames.Rewrite(original.Select(x=>new CodeInstruction(x)),m).ToList();
+        if(first.Count!=original.Count || InputNames.Replaced!=3)throw new Exception("Unmatched shortcut "+typeName);
+        var late=original.Select(x=>new CodeInstruction(x)).ToList();
+        if(!ReferenceEquals(InputNames.Rewrite(late,m),late) || InputNames.Replaced!=0)
+            throw new Exception("Reapplied shortcut after owner change "+typeName);
+        System.Console.WriteLine(typeName+" retained all three active branches, rejected nine modified layouts and declined a rebuild.");
     }
     static void Equipment(){
         var m=typeof(VisEquipment).GetMethod("UpdateLodgroup",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.DeclaredOnly);

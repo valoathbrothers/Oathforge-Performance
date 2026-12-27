@@ -1,59 +1,31 @@
-# Oathforge Performance 2.0 benchmarks
+# Performance 3.0 benchmarks
 
-[Overview](README.md) · [Per-run data](benchmarks-2.0.json) · [Reproduce the DLL](BUILD.md)
+**Walking improved by 17.38 FPS over the 2.0 default and by 5.55 FPS over 2.0 with its extra frame enabled.** New 3.0 installations enable the extra queued frame on eligible systems. That change accounts for part of the difference and can increase input delay.
 
-**What changed on the same route?** The 2.0 defaults averaged 0.60 FPS above 1.0, a small change across two runs per setting. Turning on `AllowExtraQueuedFrame` averaged 12.43 FPS above 1.0. It also improved the walking 1% low by 4.85 FPS. The longest walking frame increased from 32.17 ms to 40.54 ms.
+![Mean walking FPS for two runs per setting](walking-3.0.svg)
 
-## Test conditions
+## Matched comparisons
 
-- Valheim 1.0.32 on Windows, Unity 6000.0.85f2, BepInEx 5.4.23.6, Oathforge Startup Public 1.0 and 55 loaded plugins including test tools. All six comparison runs loaded every entry, with no loader or engine errors. The same 30 warnings remained. Individual optimizations could still skip incompatible methods.
-- Core i7-9700K, GeForce RTX 4070 Ti, Direct3D 11, 1920 × 1080 at approximately 240 Hz, VSync 1 and no application cap. Deferred shading, HDR, high shadows at 150 metres, four cascades and LOD bias 5 were unchanged.
-- Closed local solo play. Each session used a separate copy of the same profile, world and character. Each scored walk started in the Black Forest in deep forest mist with the same initial facing. Walking lasted 60 seconds in focus. Warm-up, standing, combat and monitoring experiments were excluded from the walking score.
-- Release 1.0 used plugin 0.1.8. Both 2.0 settings used the same 0.1.9 DLL. The optional trials enabled one extra queued frame. The [data file](benchmarks-2.0.json) includes the exact build hashes.
-- Each run's FPS is its frame count divided by real elapsed time. We averaged the individual rates within each setting. The 1% low is the reciprocal of the mean duration of the slowest 1% of frames, rounding the frame count up. A higher 1% low is better. P99 is the 99th percentile frame duration. Shorter times are better.
+The same Windows client ran Valheim 1.0.32 with 55 BepInEx registrations in a closed solo world. Oathforge Startup stayed at 1.0 throughout this comparison. Graphics settings stayed the same. Each row covers two runs of a one-minute walk, a group fight with 18 enemies and an Eikthyr fight.
 
-## Walking
+| Performance | Walk FPS | Walk 1% low | Group FPS | Eikthyr FPS | Worst frame | Slow frames |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2.0 default | 110.99 | 59.41 | 91.01 | 119.01 | 51.09 ms | 5 |
+| 2.0 with extra frame | 122.82 | 63.47 | 107.34 | 141.54 | 53.08 ms | 6 |
+| 3.0 default | 128.37 | 65.27 | 109.51 | 151.05 | 37.22 ms | 2 |
 
-| Setting | Mean FPS | Mean 1% low | Worst frame across both walks |
-| --- | ---: | ---: | ---: |
-| 1.0 | 110.39 | 58.62 | 32.17 ms |
-| 2.0 default | 110.99 | 59.41 | 32.95 ms |
-| 2.0 extra frame | 122.82 | 63.47 | 40.54 ms |
+FPS columns show the mean of the two runs. The 1% low describes the slowest 1% of walking frames. The last two columns show the longest frame and the total count above 33.333 ms across all six measured segments for that row.
 
-### Individual trials
+**Combat limitation.** The test controller stopped steering after the walk in all three rows. Player attacks, enemy AI and knockback continued. Read the combat columns as results for that specific test. The follow-up used active steering.
 
-| Setting | Trial | FPS | 1% low | P99 ms | Longest ms | Frames over 33.33 ms |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 1.0 | P001 | 110.48 | 60.22 | 14.70 | 32.17 | 0 |
-| 1.0 | P004 | 110.31 | 57.02 | 14.87 | 28.66 | 0 |
-| 2.0 default | P037 | 111.57 | 60.97 | 14.57 | 32.95 | 0 |
-| 2.0 default | P039 | 110.42 | 57.85 | 14.85 | 29.51 | 0 |
-| 2.0 extra frame | P035 | 123.61 | 62.24 | 14.33 | 40.54 | 1 |
-| 2.0 extra frame | P036 | 122.03 | 64.70 | 14.19 | 30.99 | 0 |
+## Follow-up with Startup 2.0
 
-The optional setting changed how much work could be queued in advance. Neither the default nor optional comparison shows that ship or trader changes caused the walking gain. The extra frame is inactive at the menu. The mean time to the menu was 97.23 seconds on 1.0, 97.23 with the 2.0 defaults and 97.97 with the option enabled.
+- Two walks averaged **133.10 FPS** with a 66.34 FPS 1% low. A fight at another clearing had a **108.95 ms** hitch. Changing the clearing and Startup version limits comparisons with the table above.
+- With steering verified throughout both encounters, two further runs averaged **134.65 FPS** walking, **116.30 FPS** against the group and **153.51 FPS** against Eikthyr. Three frames exceeded 33.333 ms. The longest took 40.53 ms. Both runs returned to the menu.
+- A fresh settings file enabled the extra frame and the walk measured 133.19 FPS. A saved 2.0 file with `AllowExtraQueuedFrame = false` kept it off and measured 116.09 FPS. These were individual upgrade checks. See [settings](README.md#installation-and-settings) to make your own choice.
 
-## Combat and frame times
+## What remains unverified
 
-Each group fight lasted 18 seconds against 18 mixed enemies. The Eikthyr encounter lasted 24 seconds. For each encounter we have one 1.0 run and two runs per 2.0 setting. Enemy position, attacks and effect timing can vary. Treat these comparisons as indicative. The boss could stay outside melee range, so this test does not establish damage or loot behavior.
+The tested pack loaded without loader or game errors. Existing warnings included a shader warning and a station conflict. Results depend on frame queue eligibility, the scene and the installed mods. Multiplayer, larger packs, unexplored terrain and physical input latency need separate measurements. Stutters can still occur.
 
-| Encounter | Setting | Average FPS | 1% low | Longest frame, ms |
-| --- | --- | ---: | ---: | ---: |
-| Group | 1.0 | 91.70 | 39.98 | 51.24 |
-| Group | 2.0 default | 91.01 | 39.80 | 51.09 |
-| Group | 2.0 extra frame | 107.34 | 45.68 | 53.08 |
-| Eikthyr | 1.0 | 111.78 | 43.73 | 75.57 |
-| Eikthyr | 2.0 default | 119.01 | 58.40 | 34.33 |
-| Eikthyr | 2.0 extra frame | 141.54 | 64.88 | 32.94 |
-
-## Input response and exploration
-
-In a separate timing experiment, the mean interval from a CPU marker to the first observed GPU completion rose from **19.91 ms to 25.53 ms**. This potential responsiveness cost is why the extra frame defaults to off. The 5.62 ms difference is a GPU completion observation. We did not measure end-to-end input latency.
-
-An additional 2.0 walk using the extra frame covered 590 metres through 12 zones. It averaged 152.36 FPS over 155.775 seconds. Thirteen frames exceeded 33.33 ms, with a maximum of 61.83 ms. Near zone boundaries the 1% low fell to 29.83 FPS. This separate trail had no 1.0 control. It cannot establish a speedup or prove that terrain was newly generated.
-
-## Compatibility and limits
-
-The clean install generated settings. Both 2.0 configurations kept the 29 previous settings during upgrades and added three new options on this profile. The new ship and trader paths have [separate checks](BUILD.md#optional-integration-checks). Graphics settings stayed unchanged, though the tests cannot establish pixel equality across all scenes. These results cover one computer and one mod list. Multiplayer, other hardware and future plugin versions require separate testing.
-
-The [original 1.0 chart](frame-times.svg) compared the mod with a run without Performance on a different test setup. Its values are excluded from the 1.0 versus 2.0 measurements here.
+[Build and verification](BUILD.md) · [Code review](REVIEW.md) · [Earlier 2.0 data](benchmarks-2.0.json)

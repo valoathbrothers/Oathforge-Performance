@@ -1,16 +1,17 @@
-# Oathforge Performance 0.1.9. Build locally without installing or launching Valheim.
+# Oathforge Performance 3.0.0. Build locally without installing or launching Valheim.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
     [Parameter(Mandatory)][string]$Core,
     [string]$Csc='C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe',
     [string]$OutputDirectory=(Join-Path $PSScriptRoot 'build'),
-    [switch]$CheckRelease,
+    [Alias('CheckRelease')][switch]$CheckCandidate,
     [switch]$Test,
-    [switch]$CheckIntegrations
+    [switch]$CheckIntegrations,
+    [string]$EpicLootFixture
 )
 $ErrorActionPreference='Stop'
-$expected='937B89B2C7328E5EF53610FA8A84E2579414048D85DB84EE1D55FA98F20D2AF5'
+$expected='4EB4563D8F7722693F70CA46DC2ACDFE6108C0D8A6E6E86A0B40391BC4214330'
 $managed=(Resolve-Path -LiteralPath (Join-Path $Game 'valheim_Data\Managed')).Path
 $Core=(Resolve-Path -LiteralPath $Core).Path
 $inputs=@('SoftReferenceableAssets','assembly_valheim','assembly_utils','UnityEngine',
@@ -22,7 +23,7 @@ foreach($file in (@($Csc)+$inputs)){
 }
 $src=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -File -Filter '*.cs' |
        Sort-Object Name | ForEach-Object FullName)
-if($CheckRelease -and $src.Count -ne 26){throw 'Expected 26 reviewed 0.1.9 source files.'}
+if($CheckCandidate -and $src.Count -ne 29){throw 'Expected 29 reviewed 3.0.0 source files.'}
 $flags=@('/nologo','/deterministic+','/optimize+','/warnaserror+')+@($inputs | ForEach-Object {"/r:$_"})
 $out=[IO.Directory]::CreateDirectory($OutputDirectory).FullName
 $dll=Join-Path $out 'OathforgePerformance.dll'
@@ -30,13 +31,13 @@ $dll=Join-Path $out 'OathforgePerformance.dll'
 if($LASTEXITCODE){throw 'Plugin compilation failed.'}
 $hash=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
 Write-Output "SHA-256 $hash"
-if($CheckRelease){
-    if($hash -cne $expected){throw 'The DLL differs from the package. Check the compiler and reference versions in BUILD.md.'}
-    Write-Output 'Verified the Oathforge Performance 0.1.9 DLL.'
+if($CheckCandidate){
+    if($hash -cne $expected){throw 'The DLL differs from the tested candidate. Check the compiler and reference versions in BUILD.md.'}
+    Write-Output 'Verified the Oathforge Performance 3.0.0 DLL.'
 }
 if($Test){
     $unit=Join-Path $out 'Unit.exe'
-    & $Csc @flags /target:exe "/out:$unit" @src "$PSScriptRoot\tests\Unit.cs"
+    & $Csc @flags /target:exe "/out:$unit" @src "$PSScriptRoot\tests\Unit.cs" "$PSScriptRoot\tests\PackGuardTests.cs"
     if($LASTEXITCODE){throw 'Unit tests failed to compile.'}
     & $unit $Core $managed
     if($LASTEXITCODE){throw 'Unit tests failed.'}
@@ -46,7 +47,20 @@ if($Test){
     & $leases
     if($LASTEXITCODE){throw 'Frame lease checks failed'}
 }
+if($EpicLootFixture){
+    # Explicit trusted Epic Loot 0.16.4 fixture. Never search live profiles.
+    $fixture=(Resolve-Path -LiteralPath $EpicLootFixture).Path
+    $runner=Join-Path $out 'EpicProofTests.exe'
+    & $Csc @flags "/r:$Core\Mono.Cecil.dll" /define:OFFLINE_PROOF /target:exe "/out:$runner" @src "$PSScriptRoot\tests\EpicProofTests.cs"
+    if($LASTEXITCODE){throw 'Epic Loot checks did not compile.'}
+    [IO.File]::WriteAllText("$out\EpicProofTests.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
+    & dotnet $runner $Core $managed $fixture
+    if($LASTEXITCODE){throw 'Epic Loot checks failed.'}
+}
 if($CheckIntegrations){
+    & $Csc @flags /target:exe "/out:$out\RebuildTests.exe" @src "$PSScriptRoot\tests\RebuildTests.cs"
+    if($LASTEXITCODE){throw 'Getter tests failed to compile'}
+
     # Optional. Load only trusted, locally installed references from the documented versions.
     $plugins=Join-Path (Split-Path -Parent $Core) 'plugins'
     $shortcuts=@{ TeleportBoats='0.1.9'; TeleportCarts='0.3.1' }

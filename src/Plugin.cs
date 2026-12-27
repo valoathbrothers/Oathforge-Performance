@@ -8,13 +8,13 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("Oathforge Performance")]
 [assembly: AssemblyProduct("Oathforge Performance")]
-[assembly: AssemblyVersion("0.1.9.0")]
-[assembly: AssemblyFileVersion("0.1.9.0")]
-[assembly: AssemblyInformationalVersion("0.1.9")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyInformationalVersion("3.0.0")]
 
 namespace OathforgePerformance
 {
-    [BepInPlugin(Id,"Oathforge Performance","0.1.9")]
+    [BepInPlugin(Id,"Oathforge Performance","3.0.0")]
     public sealed class Plugin:BaseUnityPlugin
     {
         public const string Id="oathforge.performance";
@@ -23,6 +23,10 @@ namespace OathforgePerformance
         private Harmony patches;
         private readonly SoloWorkers workers=new SoloWorkers();
         private readonly FrameQueue frames=new FrameQueue();
+        private readonly EpicRecheck epic=new EpicRecheck();
+        private readonly EpicRecheck slots=new EpicRecheck("htd.sam",nameof(PackWork.SlotKeys));
+        private readonly EpicRecheck focus=new EpicRecheck("Therzie.Warfare",nameof(PackWork.Focus));
+        private readonly EpicRecheck horse=new EpicRecheck("Raelaziel.OdinHorse",nameof(PackWork.Horse));
         static readonly Func<KeyCode,bool> ReadKey=k=>UnityInput.Current.GetKey(k);
         static long modifierCalls, unchanged;
         private bool EnabledFor(string key,string description)
@@ -43,9 +47,15 @@ namespace OathforgePerformance
                 if(Chainloader.PluginInfos.ContainsKey("shudnal.TradersExtended") &&
                    EnabledFor("DailyTraderChecks","Avoid repeated name checks for non-traders during one solo day update."))
                     Try("DailyTraderChecks",()=>TraderScan.Install(patches));
-                if(Config.Bind("Optimizations","AllowExtraQueuedFrame",false,
-                   "Optional for high refresh D3D11 solo play with VSync. A third queued frame may improve FPS but can add input delay. Does not change VSync or image quality. Restart to change.").Value)
-                    Try("ExtraQueuedFrame",frames.Arm);
+                if(Config.Bind("Optimizations","AllowExtraQueuedFrame",true,
+                   "Allow a third queued frame in eligible solo play on high refresh Direct3D 11 with VSync. It can improve FPS and add input delay. Switch off to keep the original queue. Restart to change.").Value)
+                {
+                    Try("ExtraQueuedFrame",()=>{
+                        frames.Arm();
+                        Logger.LogInfo("Extra frame allowed in supported solo sessions. For lower input delay set AllowExtraQueuedFrame to false.");
+                    });
+                }
+                else Logger.LogInfo("Keeping the original frame queue. AllowExtraQueuedFrame is false in this profile.");
                 bool returns=EnabledFor("RoomReturn","Test brief single-player reuse of rooms containing only inert network templates and fresh terrain leaves.");
                 if(Chainloader.PluginInfos.ContainsKey("RustyMods.Seasonality") &&
                    EnabledFor("SeasonalRemoval","Find the exact registered seasonal component before its normal ordered removal."))
@@ -128,7 +138,12 @@ namespace OathforgePerformance
                     Try("SoloWorkers",workers.Arm);
                 }
             }
-            catch(Exception e){ Logger.LogWarning("Initialization stopped: "+e.GetBaseException().Message); StopPatches(); }
+            catch(Exception e)
+            {
+                // A failed custom log listener must not prevent cleanup.
+                try{ Logger.LogWarning("Initialization stopped: "+e.GetBaseException().Message); }
+                finally{ StopPatches(); }
+            }
         }
 
         private void Try(string label,Action enable)
@@ -159,6 +174,15 @@ namespace OathforgePerformance
             }
         }
 
+        // HarmonyX tracks raw IL manipulators separately from transpilers.
+        // These exceptions allow only the reviewed prefix and recovery shapes.
+        internal static bool SinglePrefix(Patches info) =>
+            info!=null && info.Prefixes.Count==1 && info.Postfixes.Count==0 && info.Transpilers.Count==0 &&
+            info.Finalizers.Count==0 && info.ILManipulators.Count==0;
+        internal static bool SceneHooks(Patches info) =>
+            info!=null && info.Prefixes.Count>=1 && info.Prefixes.Count<=2 && info.Finalizers.Count<=1 &&
+            info.Postfixes.Count==0 && info.Transpilers.Count==0 && info.ILManipulators.Count==0;
+
         // The known RAFT prefix can decline an invalid reset. Never override
         // the decision. Observe only resets that actually completed.
         private static void VerifyReset(MethodInfo reset)
@@ -167,7 +191,7 @@ namespace OathforgePerformance
                 throw new NotSupportedException("unrecognized view release");
             var info=Harmony.GetPatchInfo(reset);
             if(info==null || info.Owners.Count==0)return;
-            if(info.Prefixes.Count==1 && info.Transpilers.Count==0 && info.Finalizers.Count==0 && info.Postfixes.Count==0){
+            if(SinglePrefix(info)){
                 var pre=info.Prefixes[0].PatchMethod;
                 if(pre!=null && pre.Module.ModuleVersionId==new Guid("a97e7d60-1119-4204-b2c4-4f74185d14a8") &&
                    pre.DeclaringType?.FullName=="ValheimVehicles.Patches.ZNetView_Patch" && pre.Name=="ZNetView_ResetZDO" &&
@@ -183,7 +207,7 @@ namespace OathforgePerformance
             if(target==null || target.Module.ModuleVersionId!=new Guid(Game))throw new NotSupportedException("grounding version");
             var hooks=Harmony.GetPatchInfo(target);
             if(hooks!=null && hooks.Owners.Count!=0){
-                if(hooks.Prefixes.Count!=1 || hooks.Postfixes.Count+hooks.Transpilers.Count+hooks.Finalizers.Count!=0)
+                if(!SinglePrefix(hooks))
                     throw new NotSupportedException("unrecognized grounding hooks");
                 target=hooks.Prefixes[0].PatchMethod;
                 if(target?.DeclaringType?.FullName!="ValheimVehicles.Patches.Character_Patch" ||
@@ -307,8 +331,7 @@ namespace OathforgePerformance
             var method=AccessTools.DeclaredMethod(typeof(ZNetScene),"RemoveObjects");
             if(method==null || method.Module.ModuleVersionId!=new Guid(Game))throw new NotSupportedException("scene version");
             var info=Harmony.GetPatchInfo(method);
-            if(info==null || info.Prefixes.Count<1 || info.Prefixes.Count>2 || info.Transpilers.Count>0 ||
-               info.Finalizers.Count>1 || info.Postfixes.Count>0)throw new NotSupportedException("scene hooks differ");
+            if(!SceneHooks(info))throw new NotSupportedException("scene hooks differ");
             // Leave the scene method and its recovery finalizer completely intact.
             if(info.Finalizers.Count==1){
                 var guard=info.Finalizers[0].PatchMethod;
@@ -390,7 +413,21 @@ namespace OathforgePerformance
             }
         }
 
-        private void LateUpdate(){RoomReturn.Tick();workers.Tick();frames.Tick();}
+        private void OnEnable(){epic.Queue();slots.Queue();focus.Queue();horse.Queue();}
+        private void CheckBoundary(EpicRecheck watch,string name)
+        {
+            var state=watch.Tick();
+            if(state==EpicRecheck.Result.Idle || state==EpicRecheck.Result.Healthy)return;
+            try{Logger.LogInfo(name+" boundary review "+state);}catch(Exception){}
+        }
+        private void LateUpdate()
+        {
+            RoomReturn.Tick();workers.Tick();frames.Tick();
+            if(epic.Pending)CheckBoundary(epic,nameof(PackWork.Handlers));
+            if(slots.Pending)CheckBoundary(slots,nameof(PackWork.SlotKeys));
+            if(focus.Pending)CheckBoundary(focus,nameof(PackWork.Focus));
+            if(horse.Pending)CheckBoundary(horse,nameof(PackWork.Horse));
+        }
         private void OnDisable(){workers.Release();frames.Release();}
         private void OnApplicationFocus(bool focused){if(!focused){workers.Release();frames.Release();}}
 
@@ -450,13 +487,48 @@ namespace OathforgePerformance
             if(!Chainloader.PluginInfos.TryGetValue(id,out var info) || !EnabledFor(helper,description))return;
             Try(helper,()=>{
                 if(info.Instance==null)throw new NotSupportedException("plugin instance unavailable");
-                build=PackBuild(id,info.Metadata.Version.ToString(),version,build,helper);
-                var t=info.Instance.GetType().Assembly.GetType(type,true);
+                var plugin=info.Instance.GetType();
+                var actual=info.Metadata.Version;
+                bool adaptive=id==EpicProof.Id && helper==nameof(PackWork.Handlers) &&
+                              EpicProof.Candidate(id,actual,plugin.Module.ModuleVersionId);
+                bool getter=PackGuard.Reread(id,actual,helper,plugin.Module.ModuleVersionId);
+                if(!adaptive && !getter)build=PackBuild(id,actual.ToString(),version,build,helper);
+                var t=plugin.Assembly.GetType(type,true);
                 var method=AccessTools.DeclaredMethod(t,name);
-                Verify(method,build);
+                if(adaptive){
+                    if(!EpicProof.Adaptive(plugin,info.Metadata.GUID,actual,method))
+                        throw new NotSupportedException("unrecognized Epic Loot handler implementation");
+                }else if(getter){
+                    if(info.Metadata.GUID!=id || !EpicProof.Clean(method))
+                        throw new NotSupportedException("changed getter or dependencies");
+                }else Verify(method,build);
+                if(PackGuard.Candidate(helper,id,actual)){
+                    bool evidence=PackGuard.Reviewed(plugin,id,actual,helper,method,null);
+                    Logger.LogInfo("Getter proof "+helper+" matches="+evidence+" newModule="+getter);
+                    if(!evidence)throw new NotSupportedException("getter changed during review");
+                }
                 if(!method.IsStatic)throw new NotSupportedException("changed helper");
                 PackWork.Applied=null;
-                Rewrite(method,typeof(PackWork),helper,()=>PackWork.Applied==helper);
+                EpicRecheck watch;
+                switch(helper){
+                    case nameof(PackWork.SlotKeys):watch=slots;break;
+                    case nameof(PackWork.Focus):watch=focus;break;
+                    case nameof(PackWork.Horse):watch=horse;break;
+                    case nameof(PackWork.Handlers):watch=epic;break;
+                    default:throw new NotSupportedException("unrecognized helper");
+                }
+                watch.Begin(method,plugin,actual,patches);
+                bool ready=false;
+                try{
+                    watch.Subscribe();
+                    PackGuard.Handoff=null;
+                    patches.Patch(method,transpiler:new HarmonyMethod(typeof(PackWork),helper));
+                    if(PackGuard.Candidate(helper,id,actual))
+                        Logger.LogInfo("Getter handoff "+helper+" proof="+(PackGuard.Handoff??"absent")+" applied="+(PackWork.Applied==helper));
+                    if(PackWork.Applied!=helper || !watch.Bind())
+                        throw new NotSupportedException("dependent method or owner changed");
+                    ready=true;
+                }finally{watch.Finish(ready);}
             });
         }
         internal static string ShortcutBuild(string id,string actual,string prior,string build)
@@ -501,7 +573,9 @@ namespace OathforgePerformance
                 Verify(AccessTools.PropertyGetter(shortcut,"Modifiers"),"fca32019-e8e4-4f4f-9f48-9fcb90a6b753");
                 if(!target.IsStatic || target.ReturnType!=shortcut)
                     throw new NotSupportedException("changed shortcut signature");
-                patches.Patch(target,prefix:new HarmonyMethod(typeof(Plugin),nameof(Legacy)));
+                if(!LegacyGuard.Install(target,AccessTools.DeclaredMethod(compare,"IsSwappedDefault"),
+                    AccessTools.PropertyGetter(shortcut,"MainKey"),AccessTools.PropertyGetter(shortcut,"Modifiers"),patches))
+                    throw new NotSupportedException("binding hooks already modified");
             });
         }
 
@@ -624,8 +698,12 @@ namespace OathforgePerformance
         }
         private void OnApplicationQuit()
         {
-            workers.Release();
-            frames.Release();
+            LegacyGuard.Stop();epic.Stop();slots.Stop();focus.Stop();horse.Stop();
+            Logger.LogInfo("Helper boundaries focus="+focus.Verified+"/"+focus.Declined+
+                " horse="+horse.Verified+"/"+horse.Declined+" slots="+slots.Verified+"/"+slots.Declined);
+            Logger.LogInfo("Handlers checks healthy="+epic.Verified+" changed="+epic.Declined);
+            workers.Disarm();
+            frames.Disarm();
             Logger.LogInfo(frames.State());
             Logger.LogInfo(ShipScratch.Report());
             Logger.LogInfo(TraderScan.Report());
@@ -678,7 +756,21 @@ namespace OathforgePerformance
                 " floats="+Streaming.Floats+" modifierChecks="+modifierCalls+
                 " names="+InputNames.Calls+" nameHits="+InputNames.Reused+" unchangedBindings="+unchanged);
         }
-        private void StopPatches(){ frames.Release(); ShipScratch.Clear(); ContactBuffer.Clear(); EquipmentLists.Clear(); SummonInput.Clear(); TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Enabled=false; Wave.Clear(); RoomReturn.Clear(); SurfaceBasis.Clear(); ZonePaths.Reset(); if(patches!=null){patches.UnpatchSelf();patches=null;} }
+        private void StopPatches()
+        {
+            LegacyGuard.Stop();epic.Stop();slots.Stop();focus.Stop();horse.Stop();
+            // Start can fail after either controller was armed. LateUpdate may
+            // still run, including retries of a restore that has not completed.
+            frames.Disarm();
+            workers.Disarm();
+            try{
+                ShipScratch.Clear(); ContactBuffer.Clear(); EquipmentLists.Clear(); SummonInput.Clear();
+                TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Enabled=false; Wave.Clear();
+                SurfaceBasis.Clear(); ZonePaths.Reset(); RoomReturn.Clear();
+            }finally{
+                if(patches!=null){patches.UnpatchSelf();patches=null;}
+            }
+        }
         private void OnDestroy(){ StopPatches(); }
     }
 }

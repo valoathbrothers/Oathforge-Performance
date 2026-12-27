@@ -56,11 +56,13 @@ namespace OathforgePerformance
             return true;
         }
 
+        internal static bool OwnTarget(Patches info) =>
+            info!=null && info.Transpilers.Count==1 && info.Transpilers[0].owner==Plugin.Id &&
+            Equals(info.Transpilers[0].PatchMethod,typeof(EquipmentLists).GetMethod(nameof(Rewrite),BindingFlags.NonPublic|BindingFlags.Static)) &&
+            info.Prefixes.Count+info.Postfixes.Count+info.Finalizers.Count+info.ILManipulators.Count==0;
         internal static bool Clean()
         {
-            var info=Harmony.GetPatchInfo(Target);
-            if(info==null || info.Owners.Count!=1 || info.Owners[0]!=Plugin.Id ||
-               info.Transpilers.Count!=1 || info.Prefixes.Count+info.Postfixes.Count+info.Finalizers.Count!=0)return false;
+            if(!OwnTarget(Harmony.GetPatchInfo(Target)))return false;
             foreach(var m in Required)if(Harmony.GetPatchInfo(m)?.Owners.Count>0)return false;
             return true;
         }

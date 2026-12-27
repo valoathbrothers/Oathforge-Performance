@@ -4,14 +4,21 @@ using UnityEngine.Rendering;
 
 namespace OathforgePerformance
 {
-    // The longer queue is independent of graphics quality. It can nevertheless
-    // delay control response. It must be a deliberate, reversible client choice.
+    // More pending work can delay control response. Never change VSync,
+    // the frame cap, image quality or the queue set by another component.
     internal sealed class FrameQueue
     {
-        readonly FrameLease lease=new FrameLease(()=>QualitySettings.maxQueuedFrames,
-                                                  n=>QualitySettings.maxQueuedFrames=n);
+        static readonly Func<double> Refresh=()=>Screen.currentResolution.refreshRateRatio.value;
+        readonly FrameLease lease;
+        FrameEligibility eligibility;
         bool enabled;
-        int warm,screenCheck;
+
+        internal FrameQueue()
+        {
+            lease=new FrameLease(()=>QualitySettings.maxQueuedFrames,
+                                 n=>QualitySettings.maxQueuedFrames=n);
+        }
+
         internal void Arm()
         {
             if(Application.platform!=RuntimePlatform.WindowsPlayer ||
@@ -24,28 +31,14 @@ namespace OathforgePerformance
 
         internal void Tick()
         {
-            if(!enabled || lease.Retired)return;
+            if(lease.Retired){if(lease.Owns)lease.Tick(false);return;}
+            if(!enabled)return;
             try
             {
-                if(!Player.m_localPlayer || !ZNet.instance || !Game.instance || !Application.isFocused ||
-                   !ZNet.instance.IsServer() || ZNet.IsOpenServer() || QualitySettings.vSyncCount!=1 ||
-                   Application.targetFrameRate!=-1)
-                {
-                    Release();
-                    return;
-                }
-                if(warm<90){++warm;return;}
-                if(screenCheck==0)
-                {
-                    if(Screen.currentResolution.refreshRateRatio.value<144d)
-                    {
-                        Release();
-                        return;
-                    }
-                    screenCheck=120;
-                }
-                --screenCheck;
-                lease.Tick(true);
+                bool eligible=Player.m_localPlayer && ZNet.instance && Game.instance && Application.isFocused &&
+                              ZNet.instance.IsServer() && !ZNet.IsOpenServer() && QualitySettings.vSyncCount==1 &&
+                              Application.targetFrameRate==-1;
+                lease.Tick(eligibility.Ready(eligible,Refresh));
             }
             catch
             {
@@ -53,8 +46,10 @@ namespace OathforgePerformance
                 Release();
             }
         }
-        internal void Release(){warm=0;screenCheck=0;lease.Release();}
+        internal void Release(){eligibility.Reset();lease.Release();}
+        internal void Disarm(){enabled=false;eligibility.Reset();lease.Retire();}
         internal string State()=>"Frame queue applied="+lease.Applied+" restored="+lease.Restored+
-                     " conflicts="+lease.Conflicts+" failures="+lease.Failures+" held="+lease.Owns;
+                     " conflicts="+lease.Conflicts+" failures="+lease.Failures+" held="+lease.Owns+
+                     " requestedDepth="+lease.Target;
     }
 }

@@ -65,6 +65,11 @@ static class ObservedIntegrations
             edited[n].operand=il.DefineLabel();
             Expect(!TraderScan.Match(edited),"changed branch "+n);
         }
+        foreach(int n in Enumerable.Range(46,25)){
+            var edited=raw.Select(x=>new CodeInstruction(x)).ToList();
+            edited[n].labels.Add(il.DefineLabel());
+            Expect(!TraderScan.Match(edited),"extra entry "+n);
+        }
         var all=raw.Select(x=>new CodeInstruction(x)).ToList();
         var archived=new List<CodeInstruction>(all);
         Expect(TraderScan.Rewrite(all,il),"matched live prefab code");
@@ -80,6 +85,7 @@ static class ObservedIntegrations
             Expect(!table.Seen(ptr,key,key),"empty");
             table.Reject(ptr,key);
             Expect(table.Seen(ptr,key,key),"known nontrader");
+            Expect(!table.Seen(ptr,key+1024,key+1024),"same object, different colliding prefab ID");
             Expect(!table.Seen(other,key,key),"prefab changed");
             Expect(!table.Seen(ptr,key+1,key),"invalidate on migration");
             table.Reject(ptr,key);
@@ -104,7 +110,18 @@ static class ObservedIntegrations
             edited[n]=new CodeInstruction(OpCodes.Nop);
             Expect(!ShipScratch.Match(edited),"rejected changed "+n);
         }
-        var result=ShipScratch.Edit(raw).ToList();
+        foreach(int n in new[]{19,25,28,35,49}){
+            var edited=raw.Select(x=>new CodeInstruction(x)).ToList();
+            edited[n]=new CodeInstruction(OpCodes.Ldloc_0);
+            Expect(!ShipScratch.Match(edited),"unexpected buffer reader "+n);
+        }
+        var changed=raw.Select(x=>new CodeInstruction(x)).ToList();
+        changed[52].blocks.Add(new ExceptionBlock(ExceptionBlockType.BeginExceptionBlock));
+        Expect(!ShipScratch.Match(changed),"return crossed exception boundary");
+        Expect(ReferenceEquals(ShipScratch.Edit(raw,method),raw),"inactive without an approved install");
+        typeof(ShipScratch).GetField("installing",staticType).SetValue(null,method);
+        var result=ShipScratch.Edit(raw,method).ToList();
+        Expect(ReferenceEquals(ShipScratch.Edit(raw,method),raw),"do not share buffers after a rebuild");
         Expect(result.Count==55,"query operation count");
         for(int i=0;i<raw.Count;i++)if(i!=4 && i!=11)Expect(ReferenceEquals(raw[i],result[i==52?54:i]),"retained query "+i);
         System.Console.WriteLine("Checked actual query, retained original raycast, layer and hit iteration.");

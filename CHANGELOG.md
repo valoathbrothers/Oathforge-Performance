@@ -1,5 +1,14 @@
 # Oathforge Performance
 
+## 3.0.0
+
+- Enabled the third queued frame by default for eligible new installations. Existing off settings stay off. The option can increase input delay.
+- Added more checks before changing or restoring the queue. A competing change makes the plugin release control of the setting.
+- Rechecked Epic Loot, Warfare, OdinHorse and equipment integrations when supported methods or patch owners change. Added compatibility checks for TeleportBoats and TeleportCarts.
+- Kept graphics settings, VSync and the frame rate cap unchanged. The package and DLL now both report 3.0.0.
+
+[Benchmarks and upgrade notes](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/BENCHMARKS.md)
+
 ## 2.0.0
 
 - Reuse temporary buffers during supported ValheimRAFT ship checks. Collision queries and hit processing still run.
@@ -9,7 +18,7 @@
 - Let BepInEx generate settings on first launch. The package no longer ships a configuration file.
 - Keep the original graphics settings, VSync and frame rate cap.
 
-The [benchmark report](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/BENCHMARKS.md) compares both settings against 1.0. The internal plugin version is 0.1.9.
+The [archived measurements](https://github.com/valoathbrothers/Oathforge-Performance/blob/main/benchmarks-2.0.json) include the 1.0 comparison. The internal plugin version for 2.0.0 was 0.1.9.
 
 ## 1.0.1
 
