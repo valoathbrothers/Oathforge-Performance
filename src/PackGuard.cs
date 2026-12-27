@@ -28,7 +28,9 @@ namespace OathforgePerformance
                 var refs=method.Module.Assembly.GetReferencedAssemblies();
                 if(refs.Length>256)throw new NotSupportedException();
                 writer.Write(refs.Length);
-                foreach(var item in refs.Select(x=>x.FullName).OrderBy(x=>x,StringComparer.Ordinal))
+                bool focus=method.Name=="FocusedField" && method.DeclaringType.FullName=="Warfare.RuneForgeUIView" &&
+                           method.Module.Assembly.GetName().Name=="Warfare";
+                foreach(var item in refs.Select(x=>ReferenceIdentity(x,focus)).OrderBy(x=>x,StringComparer.Ordinal))
                     writer.Write(item);
                 var proof=new MethodProof(writer,method.Module,true);
                 proof.Owner(method.DeclaringType);
@@ -36,6 +38,19 @@ namespace OathforgePerformance
                 writer.Flush();
                 return BitConverter.ToString(hash.ComputeHash(stream.ToArray())).Replace("-","");
             }
+        }
+
+        // Warfare 2.0.1 references TherzieLibrary 1.0.1.0. FocusedField has
+        // no calls or types from it. Ignore only that reference's patch number.
+        // A new use in the getter still changes its complete resolved proof.
+        internal static string ReferenceIdentity(AssemblyName reference,bool focus)
+        {
+            var version=reference.Version;
+            if(focus && reference.Name=="TherzieLibrary" && version!=null &&
+               version.Major==1 && version.Minor==0 && version.Build>=0 && version.Revision==0 &&
+               reference.FullName=="TherzieLibrary, Version="+version+", Culture=neutral, PublicKeyToken=null")
+                return "TherzieLibrary, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null";
+            return reference.FullName;
         }
 
         // Only a revision of the specific getter method may requalify. Never

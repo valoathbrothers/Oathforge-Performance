@@ -1,8 +1,8 @@
 {
   "name": "Oathforge_Performance",
-  "version_number": "3.0.0",
+  "version_number": "3.5.0",
   "website_url": "https://github.com/valoathbrothers/Oathforge-Performance",
-  "description": "Reduces repeated work in modded Valheim without lowering graphics settings. Adds a faster default for supported high-refresh solo play. Windows client.",
+  "description": "Keep the shadows, storms and sparks. Oathforge cuts repeated work as you explore and fight in modded Valheim without turning down your graphics.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

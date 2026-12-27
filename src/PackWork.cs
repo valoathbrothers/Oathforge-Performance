@@ -118,8 +118,10 @@ namespace OathforgePerformance
             var value=il.DeclareLocal(getter.ReturnType);
             if(horse)b[13]=new CodeInstruction(b[13]){opcode=OpCodes.Nop,operand=null};
             b[second]=new CodeInstruction(b[second]){opcode=OpCodes.Ldloc,operand=value};
-            b.InsertRange(first+1,new[]{new CodeInstruction(OpCodes.Dup),new CodeInstruction(OpCodes.Stloc,value),
-                observe});
+            // Record a use only if the second read was reached. The original
+            // Unity null branch can legitimately bypass that read entirely.
+            b.Insert(second+1,observe);
+            b.InsertRange(first+1,new[]{new CodeInstruction(OpCodes.Dup),new CodeInstruction(OpCodes.Stloc,value)});
             Applied=horse?nameof(Horse):nameof(Focus);
             return b;
         }

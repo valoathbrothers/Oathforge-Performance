@@ -1,6 +1,6 @@
-# Reproduce Oathforge Performance 3.0.0
+# Reproduce Oathforge Performance 3.5.0
 
-Use your own Valheim and BepInEx installation. No game files, other mods or reference libraries are included. The script builds offline and does not launch Valheim or install the DLL.
+The build uses local references. It does not download dependencies or start Valheim. Use your own installation of the game and BepInEx. Build from the repository root in PowerShell 7 with Visual Studio 2022 Build Tools installed.
 
 ## Reference versions
 
@@ -13,34 +13,22 @@ Use your own Valheim and BepInEx installation. No game files, other mods or refe
 
 ## Compile and test
 
-From the repository root in PowerShell 7, replace the two example paths with the game directory and the directory containing `BepInEx.dll`.
+Replace both example paths with your local directories. The release uses 32 files under [src](src) followed by the three files under [adaptive](adaptive). Each group uses filename order.
 
-```powershell
+~~~powershell
 $game = 'D:\Games\Valheim'
 $core = 'D:\ValheimProfile\BepInEx\core'
 .\build.ps1 -Game $game -Core $core -CheckRelease -Test
-```
+~~~
 
-The script compiles all 29 C# files in [src](src) in filename order. `-Csc` selects another path to the .NET Framework Roslyn compiler. `-CheckRelease` verifies the output against the tested SHA-256. Different compilers or reference versions may produce different bytes.
+The compiler, references and file bytes affect the deterministic build. Pass `-Csc` to select your compiler. If you need to build against different local references, omit `-CheckRelease` and review the differences.
 
-| File | Expected SHA-256 |
-| --- | --- |
-| `build/OathforgePerformance.dll` | `4EB4563D8F7722693F70CA46DC2ACDFE6108C0D8A6E6E86A0B40391BC4214330` |
+**Output** · `build/OathforgePerformance.dll`
 
-The standard check runs the unit, integration ownership and frame queue tests. The tests use local game and loader references. They do not measure GPU timing or require a running world.
+**SHA256** · `D2A2F54AE6A6F5119668F58BFD5BBF1A07BCF7D64E3F1C125F5F3E06993AF794`
 
-## Optional mod fixtures
+Use `-CheckIntegrations` for the optional local integration suite with Python 3, .NET 8 and the corresponding mod fixtures. Pass `-Python` to choose an interpreter. The optional `-VehicleFixture` takes a ValheimRAFT 6.0.4 plugins directory. The optional `-EpicLootFixture` takes the path to an Epic Loot DLL. No third party DLLs are distributed.
 
-Use only trusted, isolated test fixtures. These checks may load the supplied assemblies. The following example assumes a reviewed test installation.
+## Packaging
 
-```powershell
-$plugins = Join-Path (Split-Path -Parent $core) 'plugins'
-$epic = Join-Path $plugins 'RandyKnapp-EpicLoot\EpicLoot.dll'
-.\build.ps1 -Game $game -Core $core -CheckRelease -Test -CheckIntegrations -EpicLootFixture $epic
-```
-
-The optional integration suite needs .NET 8, Mono.Cecil and one matching copy of each tested plugin under the sibling `plugins` directory. The reference set used AdventureBackpacks 2.4.12, MagicPlugin 2.2.2, ValheimRAFT 5.1.4, TeleportBoats 0.1.9, TeleportCarts 0.3.1, Traders Extended 2.0.6 and Epic Loot 0.16.4. `-CheckIntegrations` also compiles a standalone getter test. It does not run that executable automatically. `-EpicLootFixture` runs the separate handler proof.
-
-## Distribution
-
-Only `OathforgePerformance.dll` belongs in `BepInEx/plugins`. Leave test programs and references out of the package. [verified.json](verified.json) identifies the tested DLL inside the ZIP. [THUNDERSTORE.md](THUNDERSTORE.md) supplies the package README. See the [review guide](REVIEW.md) and [test results](BENCHMARKS.md).
+[verified.json](verified.json) pins the single DLL to its ZIP location. Use [THUNDERSTORE.md](THUNDERSTORE.md) for the package README. Include [manifest.json](manifest.json), [icon.png](icon.png) and [CHANGELOG.md](CHANGELOG.md) at the ZIP root. Leave out tests, configs, debug files, caches and references.

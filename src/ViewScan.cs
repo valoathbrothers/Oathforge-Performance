@@ -17,6 +17,42 @@ namespace OathforgePerformance
         internal static long Visits,Candidates;
         internal static FieldInfo Pending;
         internal static MethodInfo Purge;
+        // The 6.0.4 package moved the destroyed list to a private readonly
+        // purger. We only inspect its count. Never mutate a watcher's state.
+        internal static List<ZDO> WatcherEmpty;
+        internal static MethodInfo[] Dependencies;
+        internal static MethodInfo VehicleHook;
+        internal static int OwnerChanges;
+        internal static void Release()
+        {
+            Installed=Enabled=false;
+            Dependencies=null;
+            Pending=null;
+            Purge=VehicleHook=null;
+            WatcherEmpty=null;
+            scratch=null;
+            selected.Clear();
+        }
+        internal static bool SoloTranspiler(PatchInfo info)
+        {
+            if(info==null || info.prefixes?.Length!=0 || info.postfixes?.Length!=0 ||
+               info.finalizers?.Length!=0 || info.ilmanipulators?.Length!=0 ||
+               info.transpilers?.Length!=1)return false;
+            var sole=info.transpilers[0];
+            return sole!=null && sole.owner==Plugin.Id && sole.PatchMethod?.DeclaringType==typeof(ViewScan) &&
+                   sole.PatchMethod.Name==nameof(Rewrite);
+        }
+        private static bool Current()
+        {
+            if(Dependencies==null)return true;
+            try{
+                if(!SoloTranspiler(HarmonyLib.Public.Patching.PatchManager.GetPatchInfo(VehicleHook)))return false;
+                foreach(var m in Dependencies)
+                    if(!ShipScratch.Bare(HarmonyLib.Public.Patching.PatchManager.GetPatchInfo(m)))return false;
+                return true;
+            }
+            catch{return false;}
+        }
         static readonly List<ZNetView> selected=new List<ZNetView>();
         static ZNetView[] scratch;
         static bool inside;
@@ -35,6 +71,7 @@ namespace OathforgePerformance
             if(!Enabled || !Installed || all==null || target==null || stale==null || stale.Count!=0 ||
                !ZNet.instance || !ZNet.instance.IsServer() || ZNet.IsOpenServer() || !Player.m_localPlayer ||
                all.Count<64 || all.Count>50000 || selected.Count!=0 || inside)return false;
+            if(!Current()){Enabled=false;++OwnerChanges;return false;}
             inside=true;
             int copied=0;
             try{
@@ -95,21 +132,34 @@ namespace OathforgePerformance
         {
             Installed=false;
             var b=new List<CodeInstruction>(instructions);
-            if(b.Count!=139 || b[45].opcode!=OpCodes.Ldarg_0 || b[45].blocks.Count!=0 || b[45].labels.Count!=0 ||
+            if(Pending==null || Purge==null)return b;
+            const BindingFlags local=BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.DeclaredOnly;
+            const BindingFlags member=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.DeclaredOnly;
+            var get=typeof(ZNetView).GetMethod("GetZDO",member,null,Type.EmptyTypes,null);
+            var mark=typeof(ZDO).GetProperty("TempRemoveEarmark",member)?.GetGetMethod(true);
+            if(get==null || mark==null)return b;
+            bool current=Dependencies!=null;
+            if(b.Count!=(current?150:139) || b[45].opcode!=OpCodes.Ldarg_0 || b[45].blocks.Count!=0 || b[45].labels.Count!=0 ||
                b[46].opcode!=OpCodes.Ldloc_0 || !b[47].Calls(Purge) ||
                !(b[48].operand is FieldInfo temp) || temp.Name!="TempRemovedRef" ||
                !(b[53].operand is FieldInfo all) || all.Name!="InstancesRef" ||
                b[52].opcode!=OpCodes.Stloc_1 || b[57].opcode!=OpCodes.Stloc_2 ||
                b[60].opcode!=OpCodes.Ldloc_2 || !b[61].Calls(typeof(Dictionary<ZDO,ZNetView>).GetMethod("GetEnumerator")) ||
-               !b[74].Calls(AccessTools.DeclaredMethod(typeof(ZNetView),"GetZDO",Type.EmptyTypes)) ||
-               !b[79].Calls(AccessTools.PropertyGetter(typeof(ZDO),"TempRemoveEarmark")) ||
-               b[92].opcode!=OpCodes.Endfinally || b[93].opcode!=OpCodes.Ldc_I4_0 || b[93].blocks.Count!=0)return b;
+               !b[74].Calls(get) || !b[79].Calls(mark) ||
+               b[92].opcode!=OpCodes.Endfinally || b[93].opcode!=(current?OpCodes.Ldloc_1:OpCodes.Ldc_I4_0) ||
+               b[93].blocks.Count!=0)return b;
+            if(current && (!b[94].Calls(typeof(List<ZNetView>).GetProperty("Count").GetGetMethod()) ||
+                (b[95].opcode!=OpCodes.Brtrue_S && b[95].opcode!=OpCodes.Brtrue) ||
+                b[96].opcode!=OpCodes.Ldc_I4_0 || b[97].opcode!=OpCodes.Ret ||
+                !(b[100].operand is MethodInfo collect) || collect.Name!="CollectActivePlayerRetainedIds" ||
+                !(b[120].operand is MethodInfo retain) || retain.Name!="ShouldRetainZNetView" ||
+                b[149].opcode!=OpCodes.Ret))return b;
             for(int i=48;i<=57;i++)if(b[i].labels.Count!=0 || b[i].blocks.Count!=0)return b;
             var full=il.DefineLabel();var done=il.DefineLabel();
             b[45].labels.Add(full);
             b[93].labels.Add(done);
             var path=new List<CodeInstruction>{
-                new CodeInstruction(OpCodes.Ldsfld,AccessTools.DeclaredField(typeof(ViewScan),nameof(Enabled))),
+                new CodeInstruction(OpCodes.Ldsfld,typeof(ViewScan).GetField(nameof(Enabled),local)),
                 new CodeInstruction(OpCodes.Brfalse,full)
             };
             // Use the integration's existing accessors for its scratch list and scene map.
@@ -118,7 +168,7 @@ namespace OathforgePerformance
             path.Add(new CodeInstruction(OpCodes.Ldloc_1));
             path.Add(new CodeInstruction(OpCodes.Ldloc_0));
             path.Add(new CodeInstruction(OpCodes.Ldsfld,Pending));
-            path.Add(new CodeInstruction(OpCodes.Call,AccessTools.DeclaredMethod(typeof(ViewScan),nameof(Gather))));
+            path.Add(new CodeInstruction(OpCodes.Call,typeof(ViewScan).GetMethod(nameof(Gather),local)));
             path.Add(new CodeInstruction(OpCodes.Brtrue,done));
             b.InsertRange(45,path);
             Installed=true;return b;

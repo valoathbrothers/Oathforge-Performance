@@ -23,6 +23,11 @@ static class Unit
         var other=typeof(Unit).GetMethod(nameof(HookLayoutTests),BindingFlags.Static|BindingFlags.NonPublic);
         Patch Entry(MethodInfo m,string owner)=>new Patch(m,0,owner,Priority.Normal,null,null,false,false,null);
         var own=Entry(method,Plugin.Id);
+        var scan=typeof(ViewScan).GetMethod("Rewrite",BindingFlags.Static|BindingFlags.NonPublic);
+        var scanPatch=Entry(scan,Plugin.Id);
+        Require(!ViewScan.SoloTranspiler(null) && !ViewScan.SoloTranspiler(new PatchInfo()),"missing scan");
+        foreach(var changed in new[]{own,Entry(scan,"external")})
+            Require(!ViewScan.SoloTranspiler(new PatchInfo{transpilers=new[]{changed}}),"scan method and owner");
         var extra=Entry(other,"external");
         Patch[] List(int count)=>Enumerable.Repeat(extra,count).ToArray();
         Require(!Plugin.SinglePrefix(null) && !Plugin.SceneHooks(null) && !ZonePaths.SinglePostfix(null) &&
@@ -38,6 +43,9 @@ static class Unit
             Require(Plugin.SceneHooks(hooks)==(pre>=1 && pre<=2 && post==0 && fin<=1 && noEdit),"scene recovery");
             Require(ZonePaths.SinglePostfix(hooks)==(pre==0 && post==1 && fin==0 && noEdit),"palette");
             Require(EquipmentLists.OwnTarget(hooks)==(tr==1 && pre+post+fin+il==0),"equipment");
+            var info=new PatchInfo{prefixes=List(pre),postfixes=List(post),
+                transpilers=Enumerable.Repeat(scanPatch,tr).ToArray(),finalizers=List(fin),ilmanipulators=List(il)};
+            Require(ViewScan.SoloTranspiler(info)==(tr==1 && pre+post+fin+il==0),"complete scan ownership");
         }
         foreach(var foreign in new[]{Entry(other,Plugin.Id),Entry(method,"external")})
             Require(!EquipmentLists.OwnTarget(new Patches(List(0),List(0),new[]{foreign},List(0),List(0))),"foreign equipment callback");

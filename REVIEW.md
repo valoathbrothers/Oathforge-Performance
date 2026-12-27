@@ -1,6 +1,18 @@
-# Oathforge Performance 3.0 code review
+# Oathforge Performance 3.5 code review
 
-The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.0.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
+The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.5.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
+
+## Updates in 3.5
+
+[ViewScan](src/ViewScan.cs) recognizes a reviewed pair of vehicle and watcher callbacks. It combines repeated view traversal in closed solo play, checks live objects and falls back on stale views, pending recovery or competing ownership. Set `VehicleScan = false` to opt out. [RaftReview](src/RaftReview.cs) checks the loaded assembly pair.
+
+[Recovery](adaptive/Recovery.cs), [RecoveryBook](adaptive/RecoveryBook.cs) and [Notice](adaptive/Notice.cs) implement local checks, state tracking and restart guidance. They do not install new code.
+
+## Updates and local data
+
+The adaptive checks store a small compatibility record in `BepInEx/cache/Oathforge-Performance.state`. Set `Enabled = false` in the `[Adaptive]` section of `oathforge.performance.cfg` to bypass adaptive recovery. The game and other plugins remain responsible for their own files. Oathforge applies changes in memory and does not replace other plugin DLLs.
+
+A compatible update may use the normal path until the next launch. Unrecognized code may require a future release. See the [implementation notes](REVIEW.md) for checks and fallbacks.
 
 ## What changes at runtime
 

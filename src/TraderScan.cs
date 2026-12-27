@@ -15,36 +15,63 @@ namespace OathforgePerformance
         const string Id="shudnal.TradersExtended";
         static readonly Guid Version=new Guid("5bbeeaa4-770f-4833-8cf6-e58d173bdb43");
         static MethodInfo normalize,target;
-        static string owner;
-        static bool applied;
-        static long localPasses,repeats,possible;
-        internal static string Report()=>"Trader daily scans="+localPasses+" repeated negatives="+repeats+" possible="+possible;
-        internal static void Install(Harmony harmony)
+        static Assembly expectedAlias;
+        static bool requireAlias;
+        [ThreadStatic] static bool installing;
+        static volatile bool active;
+        static RaftReview.Registration registration;
+        static volatile bool applied;
+        static long localPasses,repeats,possible,eligible,checkedRows;
+        internal static long Eligible=>eligible;
+        internal static long Hits=>repeats;
+        internal static bool Active=>active;
+        internal static void Clear(){active=false;expectedAlias=null;requireAlias=false;}
+        internal static string Report()=>"Trader daily scans="+localPasses+" repeated negatives="+repeats+
+            " possible="+possible+" active="+active+" checked="+checkedRows+" eligible="+eligible;
+        static Assembly Live()
         {
             if(!Chainloader.PluginInfos.TryGetValue(Id,out var mod) || mod?.Instance==null ||
                mod.Metadata.GUID!=Id || mod.Metadata.Version.ToString()!="2.0.6")
                 throw new NotSupportedException("unverified trader version");
             var a=mod.Instance.GetType().Assembly;
             if(a.ManifestModule.ModuleVersionId!=Version)throw new NotSupportedException("trader version changed");
+            return a;
+        }
+        internal static MethodInfo Prepare(Assembly vehicles,bool required)
+        {
+            var a=Live();
             const BindingFlags f=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Static|BindingFlags.DeclaredOnly;
             target=a.GetType("TradersExtended.TraderCoins")?.GetMethod("UpdateTradersCoinsDaily",f,null,Type.EmptyTypes,null);
             normalize=a.GetType("TradersExtended.TradersExtended")?.GetMethod("TraderName",f,null,new[]{typeof(string)},null);
             if(target==null || target.ReturnType!=typeof(bool) || normalize==null || normalize.ReturnType!=typeof(string)
               || Harmony.GetPatchInfo(target)?.Owners.Count>0 || Harmony.GetPatchInfo(normalize)?.Owners.Count>0)
                 throw new NotSupportedException("unknown trader hooks");
+            expectedAlias=vehicles;
+            var getter=typeof(ZDO).GetMethod("GetPrefab",flags,null,Type.EmptyTypes,null);
+            requireAlias=required || (getter!=null && Harmony.GetPatchInfo(getter)?.Owners.Count>0);
+            return target;
+        }
+        internal static void Install(Harmony harmony)
+        {
+            if(target==null || target.Module.Assembly!=Live() || !Plain(target))
+                throw new NotSupportedException("trader changed after review");
+            registration=new RaftReview.Registration(harmony.Id,helper(nameof(Edit)));
             try{
+                active=false;
                 main=System.Threading.Thread.CurrentThread.ManagedThreadId;
-                owner=harmony.Id;
                 applied=false;
+                installing=true;
                 harmony.Patch(target,transpiler:new HarmonyMethod(typeof(TraderScan),nameof(Edit)){priority=Priority.Last});
-                if(!applied)throw new NotSupportedException("changed trader loop");
+                if(!applied || !registration.Current(Harmony.GetPatchInfo(target)))
+                    throw new NotSupportedException("changed trader loop or owner");
+                active=true;
             }catch{
-                harmony.Unpatch(target,HarmonyPatchType.Transpiler,harmony.Id);
+                Clear();
+                registration.Withdraw(harmony,target);
                 throw;
-            }
+            }finally{installing=false;}
         }
         static readonly Guid game=new Guid("b3cf4adf-0876-4019-8324-77f50fd4f5af");
-        static readonly Guid raft=new Guid("a97e7d60-1119-4204-b2c4-4f74185d14a8");
         const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static|BindingFlags.Instance;
         internal sealed class Pass
         {
@@ -57,9 +84,11 @@ namespace OathforgePerformance
             }
             internal bool Seen(object value,int original,int resolved){
                 if(original!=resolved)Reset();
-                if(ReferenceEquals(value,null))return false;
                 ref var row=ref rows[resolved&(slots-1)];
-                return row.stamp==generation && row.id==resolved && ReferenceEquals(value,row.item);
+                if(row.stamp!=generation || row.id!=resolved)return false;
+                if(ReferenceEquals(value,null) || !ReferenceEquals(value,row.item)){row=default(Row);return false;}
+                ++eligible;
+                return true;
             }
             internal void Reject(object value,int id){
                 if(ReferenceEquals(value,null))return;
@@ -72,7 +101,7 @@ namespace OathforgePerformance
 
         static MethodInfo helper(string name)=>typeof(TraderScan).GetMethod(name,flags);
         static bool Plain(MethodBase m)=>m!=null && !(Harmony.GetPatchInfo(m)?.Owners.Count>0);
-        static bool Supported()
+        internal static bool Supported()
         {
             if(!Plain(normalize) ||
                !Plain(typeof(HashSet<string>).GetMethod("Contains",new[]{typeof(string)})) ||
@@ -85,35 +114,48 @@ namespace OathforgePerformance
                !Plain(typeof(ZNetScene).GetMethod("GetPrefab",flags,null,new[]{typeof(int)},null)) ||
                !Plain(typeof(UnityEngine.Object).GetMethod("get_name",flags)))return false;
             var hooks=Harmony.GetPatchInfo(p);
-            if(hooks==null || hooks.Owners.Count==0)return true;
-            if(hooks.Prefixes.Count!=0 || hooks.Transpilers.Count!=0 || hooks.ILManipulators.Count!=0 ||
-               hooks.Finalizers.Count!=0 || hooks.Postfixes.Count!=1)return false;
+            if(hooks==null || hooks.Owners.Count==0)return !requireAlias;
+            return expectedAlias!=null && expectedAlias==RaftReview.Live() &&
+                VerifiedAlias(hooks,expectedAlias,m=>PatchProcessor.GetOriginalInstructions(m));
+        }
+        internal static bool VerifiedAlias(Patches hooks,Assembly vehicles,Func<MethodInfo,List<CodeInstruction>> read)
+        {
+            var method=AliasHook(hooks);
+            if(!Plain(method) || method.Module.Assembly!=vehicles)return false;
+            var resolve=RaftReview.Resolver(method.Module.Assembly);
+            return Plain(resolve) && RaftReview.Alias(method,resolve,read(method),read(resolve));
+        }
+        internal static MethodInfo AliasHook(Patches hooks)
+        {
+            if(hooks==null || hooks.Prefixes.Count!=0 || hooks.Transpilers.Count!=0 || hooks.ILManipulators.Count!=0 ||
+               hooks.Finalizers.Count!=0 || hooks.Postfixes.Count!=1)return null;
             var hook=hooks.Postfixes[0];
-            var method=hook.PatchMethod;
-            if(hook.owner!="zolantris.ValheimRAFT" || !Plain(method) || method.Module.ModuleVersionId!=raft ||
-              method.DeclaringType?.FullName!="ValheimVehicles.ValheimVehicles.Patches.ZDO_Patch" ||
-              method.Name!="ZDO_GetPrefab_AliasMigrationPatch")return false;
-            return Plain(method.Module.Assembly.GetType("ValheimVehicles.Prefabs.PrefabRegistryController")
-                       ?.GetMethod("ResolveAliasedHash",flags,null,new[]{typeof(int)},null));
+            return hook.owner=="zolantris.ValheimRAFT"?hook.PatchMethod:null;
+        }
+        internal static void Boundary()
+        {
+            if(!active)return;
+            try{
+                if(registration==null || target==null || target.Module.Assembly!=Live() ||
+                   !registration.Current(Harmony.GetPatchInfo(target)) || !Supported())active=false;
+            }catch{active=false;}
         }
         static Pass Start()
         {
             try{
-                if(System.Threading.Thread.CurrentThread.ManagedThreadId!=main || !Supported() ||
+                if(!active || System.Threading.Thread.CurrentThread.ManagedThreadId!=main ||
                    !ZNet.instance || !ZNet.instance.IsServer() || ZNet.IsOpenServer())return null;
-                var installed=Harmony.GetPatchInfo(target);
-                if(installed==null || installed.Owners.Count!=1 || installed.Owners[0]!=owner ||
-                   installed.Transpilers.Count!=1 || installed.Transpilers[0].owner!=owner ||
-                   installed.Prefixes.Count!=0 || installed.Postfixes.Count!=0 ||
-                   installed.ILManipulators.Count!=0 || installed.Finalizers.Count!=0 ||
-                   !helper(nameof(Edit)).Equals(installed.Transpilers[0].PatchMethod))return null;
+                Boundary();
+                if(!active)return null;
                 ++localPasses;
                 return new Pass();
-            }catch{return null;}
+            }catch{active=false;return null;}
         }
         static bool Duplicate(Pass pass,object prefab,int original,int actual)
         {
-            if(pass==null || !pass.Seen(prefab,original,actual))return false;
+            if(pass==null || !active)return false;
+            ++checkedRows;
+            if(!pass.Seen(prefab,original,actual))return false;
             ++repeats;
             return true;
         }
@@ -138,7 +180,10 @@ namespace OathforgePerformance
         }
         internal static IEnumerable<CodeInstruction> Edit(IEnumerable<CodeInstruction> source,ILGenerator generator)
         {
+            if(!installing){active=false;applied=false;return source;}
+            installing=false;
             applied=false;
+            if(registration!=null && !registration.Bind(Harmony.GetPatchInfo(target)))return source;
             var body=new List<CodeInstruction>(source);
             if(Rewrite(body,generator))applied=true;
             return body;
@@ -157,6 +202,23 @@ namespace OathforgePerformance
         };
         static bool IsJump(List<CodeInstruction> a,int source,int dest)=>
             a[source].operand is Label label && a[dest].labels.Contains(label);
+        static bool Local(CodeInstruction op,int index,Type type)=>
+            op.operand is LocalBuilder local && !local.IsPinned && local.LocalIndex==index && local.LocalType==type;
+        static bool ProtectedEntries(List<CodeInstruction> code)
+        {
+            // Counting labels alone misses a branch or switch that reuses
+            // an existing label and arrives without a captured prefab.
+            var entries=new HashSet<Label>();
+            foreach(int n in new[]{54,55,66,67,71})
+                if(code[n].labels.Count!=1 || !entries.Add(code[n].labels[0]))return false;
+            for(int n=0;n<code.Count;n++){
+                if(n==50 || n==53 || n==58 || n==65 || n==69)continue;
+                object target=code[n].operand;
+                if(target is Label one && entries.Contains(one))return false;
+                if(target is Label[] many)foreach(var e in many)if(entries.Contains(e))return false;
+            }
+            return true;
+        }
 
         internal static bool Match(List<CodeInstruction> a)
         {
@@ -178,6 +240,7 @@ namespace OathforgePerformance
             for(int i=0;i<path.Length;i++)
                 if(a[i+45].opcode!=path[i] || a[i+45].blocks.Count!=0)return false;
             if(!(a[45].operand is MethodInfo instance) || instance.Name!="get_instance" ||
+               !Local(a[46],5,typeof(ZDO)) || !Local(a[55],6,typeof(string)) || !Local(a[67],13,typeof(bool)) ||
                instance.DeclaringType!=typeof(ZNetScene) || !IsJump(a,50,54) || !IsJump(a,53,55) ||
                !IsJump(a,58,66) || !IsJump(a,65,67) ||
                !Equals(a[55].operand,a[56].operand) || !Equals(a[55].operand,a[60].operand) ||
@@ -190,7 +253,7 @@ namespace OathforgePerformance
             }
             foreach(int k in new[]{47,48,49,70,71})
                 if((k!=71 && a[k].labels.Count!=0) || a[k].blocks.Count!=0)return false;
-            return true;
+            return ProtectedEntries(a);
         }
 
         internal static bool Rewrite(List<CodeInstruction> a,ILGenerator generator)

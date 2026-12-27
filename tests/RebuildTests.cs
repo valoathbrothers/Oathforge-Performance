@@ -14,12 +14,43 @@ internal static class RebuildTests
     static int Main(string[] args)
     {
         try{
-            if(args.Length!=3 || Type.GetType("Mono.Runtime")==null)return 2;
+            if((args.Length!=3 && args.Length!=6) || Type.GetType("Mono.Runtime")==null)return 2;
             Assembly.LoadFrom(args[2]);
             Inspect(args[0],false);
             Inspect(args[1],true);
+            if(args.Length==6){
+                Raft(args[3],args[4]);
+                var trader=Assembly.LoadFrom(args[5]);
+                var daily=trader.GetType("TradersExtended.TraderCoins",true).GetMethod("UpdateTradersCoinsDaily",Declared|BindingFlags.Public);
+                var names=trader.GetType("TradersExtended.TradersExtended",true).GetMethod("TraderName",Declared|BindingFlags.Public,null,new[]{typeof(string)},null);
+                typeof(TraderScan).GetField("normalize",Declared).SetValue(null,names);
+                Assert(TraderScan.Match(PatchProcessor.GetOriginalInstructions(daily)));
+                System.Console.WriteLine("Mono original daily trader method passed");
+            }
             return 0;
-        }catch(Exception e){System.Console.Error.WriteLine("Proof #"+checks+" "+e.GetBaseException().GetType().Name);return 1;}
+        }catch(Exception e){System.Console.Error.WriteLine("Proof #"+checks+" "+e.GetBaseException());return 1;}
+    }
+    static void Raft(string root,string companion)
+    {
+        var asm=Assembly.LoadFrom(companion);
+        var plugin=Assembly.LoadFrom(root);
+        var rootType=plugin.GetType("ValheimRAFT.ValheimRaftPlugin",true);
+        var metadata=rootType.GetCustomAttributesData().Single(x=>x.AttributeType==typeof(BepInPlugin));
+        var args=metadata.ConstructorArguments;
+        Assert(metadata.NamedArguments.Count==0 && args.Count==3 && (string)args[0].Value=="zolantris.ValheimRAFT" &&
+               (string)args[1].Value=="ValheimRAFT");
+        var version=new System.Version((string)args[2].Value);
+        Assert(RaftReview.Modules(plugin,asm,version));
+        var fn=asm.GetType("ValheimVehicles.Helpers.WaterZoneUtils",true).GetMethod("HasShipInDirection",Declared|BindingFlags.Public);
+        Assert(RaftReview.Query(fn,PatchProcessor.GetOriginalInstructions(fn)));
+        var hook=asm.GetType("ValheimVehicles.ValheimVehicles.Patches.ZDO_Patch",true).GetMethod("ZDO_GetPrefab_AliasMigrationPatch",Declared);
+        var resolve=RaftReview.Resolver(asm);
+        Assert(RaftReview.Alias(hook,resolve,PatchProcessor.GetOriginalInstructions(hook),PatchProcessor.GetOriginalInstructions(resolve)));
+        System.Console.WriteLine("Mono RAFT pairing, metadata, original ship and alias checks passed "+version);
+        var reviewed=RailHashes.Review(asm,out var loop,out var step);
+        Assert(reviewed==(version==new System.Version(6,0,4)));
+        if(reviewed)Assert(RailHashes.Match(step,PatchProcessor.GetOriginalInstructions(step)));
+        System.Console.WriteLine("Mono rail scan eligibility="+reviewed);
     }
 
     static void Inspect(string path,bool horse)
@@ -41,8 +72,8 @@ internal static class RebuildTests
     {
         var id=horse?"Raelaziel.OdinHorse":"Therzie.Warfare";
         var helper=horse?"Horse":"Focus";
-        var version=horse?new System.Version(1,9,5):new System.Version(2,0,0);
-        var patch=horse?new System.Version(1,9,6):new System.Version(2,0,1);
+        var version=horse?new System.Version(1,9,5):new System.Version(2,0,method.Module.ModuleVersionId==new Guid("e7da2730-8720-47e5-af4e-cf036bb50840")?1:0);
+        var patch=horse?new System.Version(1,9,6):new System.Version(2,0,version.Build+1);
         var next=horse?new System.Version(1,10,0):new System.Version(2,1,0);
         Assert(PackGuard.Candidate(helper,id,patch));
         Assert(!PackGuard.Candidate(helper,id,next));
@@ -50,7 +81,11 @@ internal static class RebuildTests
         Assert(!PackGuard.Candidate(helper,id,null));
         Assert(!PackGuard.Candidate(helper,"unknown",version));
         Assert(!PackGuard.Candidate("SlotKeys",id,version));
-        Assert(!PackGuard.Reread(id,version,helper,method.Module.ModuleVersionId));
+        Assert(PackGuard.Reread(id,version,helper,method.Module.ModuleVersionId)==(!horse && version.Build==1));
+        Assert(AdaptiveRoute.KnownGetter(helper,version,method.Module.ModuleVersionId)==(!horse && version.Build==1));
+        Assert(!AdaptiveRoute.KnownGetter(helper,version,Guid.NewGuid()));
+        Assert(!AdaptiveRoute.KnownGetter(helper,patch,method.Module.ModuleVersionId));
+        Assert(AdaptiveRoute.HelperFingerprint(id,version,helper,method)!=AdaptiveRoute.HelperFingerprint(id,patch,helper,method));
         Assert(!PackGuard.Reread(id,version,helper,Guid.Empty));
         Assert(PackGuard.Reread(id,version,helper,new Guid("d6d68725-e53f-44eb-9730-92c480573a69")));
         Assert(PackGuard.Reread(id,patch,helper,new Guid("d6d68725-e53f-44eb-9730-92c480573a69")));
@@ -91,6 +126,6 @@ internal static class RebuildTests
             }
         }
         Assert(PackGuard.Reviewed(root,id,version,helper,method,body));
-        System.Console.WriteLine("Checked helper "+helper+" total="+checks);
+        System.Console.WriteLine("Checked helper "+helper+" "+version+" total="+checks);
     }
 }

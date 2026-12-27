@@ -68,6 +68,17 @@ static class PackGuardTests
     {
         Check(PackGuard.PinnedHorse.Length==64 && PackGuard.PinnedFocus.Length==64 && PackGuard.PinnedHorse!=PackGuard.PinnedFocus);
         Owners();
+        const string baseline="TherzieLibrary, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null";
+        foreach(string tag in new[]{"1.0.0.0","1.0.1.0","1.0.17.0","1.0.1.1","1.1.1.0","2.0.0.0"}){
+            var name=new AssemblyName(baseline.Replace("1.0.0.0",tag));
+            Check(PackGuard.ReferenceIdentity(name,true)==
+                  (name.Version.Major==1 && name.Version.Minor==0 && name.Version.Revision==0?baseline:name.FullName));
+            Check(PackGuard.ReferenceIdentity(name,false)==name.FullName);
+        }
+        foreach(var input in new[]{"Other","TherzieLibraryClone","therzielibrary"}){
+            var name=new AssemblyName(baseline.Replace("TherzieLibrary",input).Replace("1.0.0.0","1.0.1.0"));
+            Check(PackGuard.ReferenceIdentity(name,true)==name.FullName);
+        }
         // Inspect metadata only, without constructing Unity objects.
         var unity=typeof(UnityEngine.Object);
         var eq=unity.GetMethod("op_Equality",new[]{unity,unity});

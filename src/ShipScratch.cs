@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
-using BepInEx.Bootstrap;
 using HarmonyLib;
 using UnityEngine;
 
@@ -12,19 +11,21 @@ namespace OathforgePerformance
     // subsequent component queries. A nested call gets its own clean result set.
     internal static class ShipScratch
     {
-        const string Id="zolantris.ValheimRAFT";
-        static readonly Guid Reviewed=new Guid("a97e7d60-1119-4204-b2c4-4f74185d14a8");
         [ThreadStatic] static RaycastHit[] available;
         [ThreadStatic] static string[] names;
-        [ThreadStatic] static long created,reused,returned,labelHits;
+        [ThreadStatic] static long created,reused,returned,labelHits,eligible;
         [ThreadStatic] static MethodInfo installing;
-        [ThreadStatic] static int reviews;
-        static MethodInfo getMask,raycast;
+        static MethodInfo getMask,raycast,installed;
+        static RaftReview.Registration registration;
         static volatile bool enabled;
-        static bool applied;
-        internal static string Report() => "Ship query arrays new="+created+" reused="+reused+" returned="+returned+" oneName="+labelHits;
+        static volatile bool applied;
+        internal static bool Active=>enabled;
+        internal static long Eligible=>eligible;
+        internal static long Hits=>reused;
+        internal static string Report() => "Ship query arrays new="+created+" reused="+reused+" returned="+returned+" oneName="+labelHits+" active="+enabled;
         internal static RaycastHit[] Rent(int count)
         {
+            if(count==5 && returned>0)eligible++;
             var slot=available;
             if(count!=5 || slot==null){created++;return new RaycastHit[count];}
             available=null;
@@ -42,39 +43,53 @@ namespace OathforgePerformance
             if(done==null || done.Length!=5)return;
             returned++;
             if(available!=null)return;
-            Array.Clear(done,0,done.Length);
+            // Only five-element arrays can reach here. Clear the complete hit
+            // structs so a later caller never inherits stale parts of a hit.
+            done[0]=default;
+            done[1]=default;
+            done[2]=default;
+            done[3]=default;
+            done[4]=default;
             available=done;
         }
-        internal static void Clear(){enabled=false;available=null;names=null;reviews=0;}
-
-        // Give observers installed after startup fresh arrays. Check dependencies
-        // on the first call and periodically, never on every hit in the loop.
-        static RaycastHit[] Borrow(int count)
+        internal static void Clear(){enabled=false;applied=false;available=null;names=null;}
+        internal static void Boundary()
         {
-            if(enabled && (reviews++ & 4095)==0){
+            if(!enabled)return;
+            try{
+                if(installed==null || installed.Module.Assembly!=RaftReview.Live() ||
+                   registration==null || !registration.Current(Harmony.GetPatchInfo(installed)) ||
+                   !Dependencies())Clear();
+            }catch{Clear();}
+        }
+        // Read-only HarmonyX lookup. Avoid rebuilding a Patches wrapper per
+        // query after a dependency was briefly patched and then unpatched.
+        internal static bool Bare(PatchInfo p)=>p==null ||
+            (p.prefixes?.Length==0 && p.postfixes?.Length==0 && p.transpilers?.Length==0 &&
+             p.finalizers?.Length==0 && p.ilmanipulators?.Length==0);
+        static bool Dependencies()=>getMask!=null && raycast!=null &&
+            Bare(HarmonyLib.Public.Patching.PatchManager.GetPatchInfo(getMask)) &&
+            Bare(HarmonyLib.Public.Patching.PatchManager.GetPatchInfo(raycast));
+
+        // A late observer may retain an array. Check before every checkout,
+        // including a nested query. Never hold a Harmony lock during physics.
+        internal static RaycastHit[] Borrow(int count)
+        {
+            if(enabled){
                 try{
-                    if(getMask==null || raycast==null || Harmony.GetPatchInfo(getMask)?.Owners.Count>0 ||
-                       Harmony.GetPatchInfo(raycast)?.Owners.Count>0)Clear();
+                    if(!Dependencies())Clear();
                 }catch{Clear();}
             }
             return enabled?Rent(count):new RaycastHit[count];
         }
-        static string[] Labels(int count)=>enabled?NameSlot(count):new string[count];
-        static void Return(RaycastHit[] hits){if(enabled)Give(hits);}
+        internal static string[] Labels(int count)=>enabled?NameSlot(count):new string[count];
+        internal static void Return(RaycastHit[] hits){if(enabled)Give(hits);}
 
-        internal static void Install(Harmony harmony)
+        internal static MethodInfo Target(Assembly a)
         {
-            if(!Chainloader.PluginInfos.TryGetValue(Id,out var info) || info?.Instance==null ||
-               info.Metadata.GUID!=Id || info.Metadata.Version.ToString()!="5.1.4" ||
-               typeof(RaycastHit).Module.ModuleVersionId!=new Guid("cac413da-cc88-40e8-a163-a80118b45fbf") ||
+            if(typeof(RaycastHit).Module.ModuleVersionId!=new Guid("cac413da-cc88-40e8-a163-a80118b45fbf") ||
                typeof(LayerMask).Module.ModuleVersionId!=new Guid("f3cbccc0-a7a6-4989-ab38-1135c726b330"))
                 throw new NotSupportedException("unverified query versions");
-            Assembly a=null;
-            foreach(var loaded in AppDomain.CurrentDomain.GetAssemblies()){
-                if(loaded.IsDynamic || loaded.GetName().Name!="ValheimVehicles")continue;
-                if(a!=null || loaded.ManifestModule.ModuleVersionId!=Reviewed)throw new NotSupportedException("query identity changed");
-                a=loaded;
-            }
             var t=a?.GetType("ValheimVehicles.Helpers.WaterZoneUtils");
             var part=a?.GetType("ValheimVehicles.Controllers.VehiclePiecesController");
             if(t==null || part==null)throw new NotSupportedException("query unavailable");
@@ -83,16 +98,26 @@ namespace OathforgePerformance
             if(method==null || method.IsGenericMethod || method.ReturnType!=typeof(bool) ||
                Harmony.GetPatchInfo(method)?.Owners.Count>0)
                 throw new NotSupportedException("unexpected query hook");
+            return method;
+        }
+        internal static void Install(Harmony harmony,MethodInfo approved)
+        {
+            var method=Target(RaftReview.Live());
+            if(!method.Equals(approved))throw new NotSupportedException("changed query between review and activation");
+            registration=new RaftReview.Registration(harmony.Id,
+                typeof(ShipScratch).GetMethod(nameof(Edit),BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic));
             try{
                 Clear();
                 applied=false;
                 installing=method;
                 harmony.Patch(method,transpiler:new HarmonyMethod(typeof(ShipScratch),nameof(Edit)){priority=Priority.Last});
-                if(!applied)throw new NotSupportedException("unexpected query body");
+                if(!applied || !registration.Current(Harmony.GetPatchInfo(method)))
+                    throw new NotSupportedException("unexpected query body or owner");
+                installed=method;
                 enabled=true;
             }catch{
                 Clear();
-                harmony.Unpatch(method,HarmonyPatchType.Transpiler,harmony.Id);
+                registration.Withdraw(harmony,method);
                 throw;
             }finally{installing=null;}
         }
@@ -129,8 +154,11 @@ namespace OathforgePerformance
         {
             var approved=installing;
             installing=null;
-            if(approved==null || !approved.Equals(__originalMethod)){Clear();return source;}
-            return Rewrite(source);
+            if(approved==null || !approved.Equals(__originalMethod) ||
+               (registration!=null && !registration.Bind(Harmony.GetPatchInfo(approved)))){Clear();return source;}
+            var input=new List<CodeInstruction>(source);
+            if(!RaftReview.Query(approved,input)){Clear();return input;}
+            return Rewrite(input);
         }
         internal static IEnumerable<CodeInstruction> Rewrite(IEnumerable<CodeInstruction> source)
         {

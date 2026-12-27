@@ -1,4 +1,4 @@
-# Oathforge Performance 3.0.0. Build locally without installing or launching Valheim.
+# Oathforge Performance 3.5.0. Build locally without installing or launching Valheim.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
@@ -8,10 +8,13 @@ param(
     [Alias('CheckRelease')][switch]$CheckCandidate,
     [switch]$Test,
     [switch]$CheckIntegrations,
-    [string]$EpicLootFixture
+    [string]$Cache=(Join-Path $env:APPDATA 'Thunderstore Mod Manager/DataFolder/Valheim/cache'),
+    [string]$Python='python',
+    [string]$EpicLootFixture,
+    [string]$VehicleFixture
 )
 $ErrorActionPreference='Stop'
-$expected='4EB4563D8F7722693F70CA46DC2ACDFE6108C0D8A6E6E86A0B40391BC4214330'
+$expected='D2A2F54AE6A6F5119668F58BFD5BBF1A07BCF7D64E3F1C125F5F3E06993AF794'
 $managed=(Resolve-Path -LiteralPath (Join-Path $Game 'valheim_Data\Managed')).Path
 $Core=(Resolve-Path -LiteralPath $Core).Path
 $inputs=@('SoftReferenceableAssets','assembly_valheim','assembly_utils','UnityEngine',
@@ -23,17 +26,21 @@ foreach($file in (@($Csc)+$inputs)){
 }
 $src=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -File -Filter '*.cs' |
        Sort-Object Name | ForEach-Object FullName)
-if($CheckCandidate -and $src.Count -ne 29){throw 'Expected 29 reviewed 3.0.0 source files.'}
+$shared=Join-Path $PSScriptRoot 'adaptive'
+if($CheckCandidate -and $src.Count -ne 32){throw 'Expected 32 local 3.5.0 adaptive candidate sources.'}
+$recovery=@(Get-ChildItem -LiteralPath $shared -File -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
+if($recovery.Count -ne 3){throw 'Expected three shared recovery sources.'}
+$src+=$recovery
 $flags=@('/nologo','/deterministic+','/optimize+','/warnaserror+')+@($inputs | ForEach-Object {"/r:$_"})
-$out=[IO.Directory]::CreateDirectory($OutputDirectory).FullName
+$out=[IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)).FullName
 $dll=Join-Path $out 'OathforgePerformance.dll'
 & $Csc @flags /target:library "/out:$dll" @src
 if($LASTEXITCODE){throw 'Plugin compilation failed.'}
 $hash=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
 Write-Output "SHA-256 $hash"
 if($CheckCandidate){
-    if($hash -cne $expected){throw 'The DLL differs from the tested candidate. Check the compiler and reference versions in BUILD.md.'}
-    Write-Output 'Verified the Oathforge Performance 3.0.0 DLL.'
+    if($hash -cne $expected){throw 'The DLL differs from the offline candidate. Check the compiler and reference versions in README.md.'}
+    Write-Output 'Verified the Oathforge Performance 3.5.0 offline DLL.'
 }
 if($Test){
     $unit=Join-Path $out 'Unit.exe'
@@ -46,6 +53,15 @@ if($Test){
     if($LASTEXITCODE){throw 'Frame lease checks did not compile'}
     & $leases
     if($LASTEXITCODE){throw 'Frame lease checks failed'}
+}
+if($VehicleFixture){
+    $folder=(Resolve-Path -LiteralPath $VehicleFixture).Path
+    $runner=Join-Path $out 'VehicleFixture.exe'
+    & $Csc @flags "/r:$Core\Mono.Cecil.dll" /target:exe "/out:$runner" @src "$PSScriptRoot\tests\VehicleFixture.cs"
+    if($LASTEXITCODE){throw 'Vehicle fixture compile failed'}
+    [IO.File]::WriteAllText("$out/VehicleFixture.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
+    & dotnet $runner $Core $managed $folder
+    if($LASTEXITCODE){throw 'Vehicle fixture checks failed'}
 }
 if($EpicLootFixture){
     # Explicit trusted Epic Loot 0.16.4 fixture. Never search live profiles.
@@ -86,9 +102,16 @@ if($CheckIntegrations){
         $matchesForName[0].FullName
     }
     $testHooks=Join-Path $out 'ObservedIntegrations.exe'
-    & $Csc @flags "/r:$Core\Mono.Cecil.dll" /target:exe "/out:$testHooks" "$PSScriptRoot\src\TraderScan.cs" "$PSScriptRoot\src\ShipScratch.cs" "$PSScriptRoot\tests\ObservedIntegrations.cs"
+    & $Csc @flags "/r:$Core\Mono.Cecil.dll" /target:exe "/out:$testHooks" "$PSScriptRoot\src\RailHashes.cs" "$PSScriptRoot\src\TraderScan.cs" "$PSScriptRoot\src\ShipScratch.cs" "$PSScriptRoot\src\RaftReview.cs" "$PSScriptRoot\src\ObjectReads.cs" "$PSScriptRoot\tests\ObservedIntegrations.cs"
     if($LASTEXITCODE){throw 'The trader and ship tests did not compile'}
     [IO.File]::WriteAllText("$out\ObservedIntegrations.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
     & dotnet $testHooks $Core $managed @optional
     if($LASTEXITCODE){throw 'Trader or ship checks failed'}
+
+    & "$PSScriptRoot\tests\CheckUpdates.ps1" -Game $Game -Core $Core -Cache $Cache -Csc $Csc -OutputDirectory $out -Python $Python
+    & "$PSScriptRoot\tests\CheckObjectReads.ps1" -Game $Game -Core $Core -Cache $Cache -Csc $Csc -OutputDirectory (Join-Path $out 'object-tests') -Python $Python
+    foreach($version in '2.0.0','2.0.1'){
+        & $Python -I -B "$PSScriptRoot\tests\check-mono.py" $version --runner "$out\RebuildTests.exe" --game $Game --core $Core --cache $Cache
+        if($LASTEXITCODE){throw "Mono review failed for Warfare $version"}
+    }
 }

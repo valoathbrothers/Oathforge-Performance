@@ -2,47 +2,58 @@
   <img src="icon.png" width="128" height="128" alt="A silver raven above a mountain ridge">
 </p>
 
-<h1 align="center">Oathforge Performance 3.0</h1>
+<h1 align="center">Oathforge Performance 3.5</h1>
 
 <p align="center">
-  <strong>Valheim</strong> · Windows client · BepInEx 5 · Experimental<br>
-  <a href="https://thunderstore.io/c/valheim/p/OathBrothers/Oathforge_Performance/">Thunderstore</a> ·
+  <strong>Keep the shadows, storms and sparks.</strong><br><br>
+  Valheim · Windows client · BepInEx 5 · Experimental<br><br>
   <a href="BENCHMARKS.md">Benchmarks</a> ·
+  <a href="BUILD.md">Build from source</a> ·
   <a href="REVIEW.md">Code review</a> ·
-  <a href="BUILD.md">Reproduce the DLL</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="THUNDERSTORE.md">Package guide</a>
 </p>
 
-Oathforge Performance reduces repeated work during exploration, object loading and combat. It leaves your resolution, textures, effects, shadows, draw distance, VSync and FPS cap alone.
+Oathforge Performance helps modded Valheim spend less time repeating the same checks. Explore, build and fight with your usual textures, shadows, effects and draw distance.
 
-**Upgrading from 2.0?** New installations enable an extra queued frame on supported solo setups. An existing `AllowExtraQueuedFrame = false` stays off, even if 2.0 wrote that value by default. The extra frame can raise FPS and add input delay.
+## What’s new in 3.5
 
-![Mean walking FPS on one solo route. 2.0 default 110.99, 2.0 with an extra queued frame 122.82, 3.0 default 128.37.](walking-3.0.svg)
+**Less repeated work around vehicles**
 
-[See the measurements and limitations](BENCHMARKS.md). Combat can still hitch. Multiplayer performance remains unverified.
+With supported versions of ValheimRAFT and ZdoWatcher, Oathforge can combine two scans of the same nearby objects in a closed solo world. It checks the live objects again on every pass and leaves vehicle recovery to the original mod.
 
-## What changed in 3.0
+**Safer after mod updates**
 
-- The extra frame option now defaults on. The plugin checks the session and display before changing the queue. It tries to restore the previous value when you switch windows or leave the world.
-- Checked shortcuts for Epic Loot, Warfare, OdinHorse and equipment now recheck the code they depend on. When a check fails, the affected shortcut can give way to the original method.
-- TeleportBoats and TeleportCarts have additional checks for changed key bindings and competing patches. You can use Performance without these mods or Oathforge Startup.
+Oathforge checks the code and other patches before using an optimization. When a check fails, the affected feature can fall back to the original behavior while independent features continue working.
 
-## Installation and settings
+## Measured in a modded world
 
-1. Close Valheim. Install **BepInExPack Valheim** and **Oathforge Performance** through your mod manager. For a manual install, place just `OathforgePerformance.dll` in `BepInEx/plugins`. Keep one copy in the profile.
-2. Launch once to generate `BepInEx/config/oathforge.performance.cfg`. Close the game before editing it.
-3. Under `[Optimizations]`, set `AllowExtraQueuedFrame = true` for the higher-throughput option or `false` if controls feel less responsive. Restart Valheim.
+Two solo runs averaged **128.29 FPS walking**, **97.56 FPS against 18 enemies** and **112.43 FPS against Eikthyr** at 1080p. The earlier development build averaged 127.03 FPS walking under matching diagnostic settings.
 
-The extra frame requires a supported Windows Direct3D 11 build, a focused game on a 144 Hz or faster display, VSync count one, a game-defined frame target, an original queue of two and a closed solo world. The plugin does not force those conditions. It does not generate artificial frames.
+Area crossings still caused brief hitches. Automatic performance recording had a large cost in this setup. Results vary by hardware, world and mod list.
 
-On supported eight-thread systems, `SoloWorkers` and `SoloForeground` can temporarily change Unity's worker count and the game thread's priority. Set either to `false` to opt out. Performance stays inactive in batch mode and when ValPerfPatcher is detected.
+The test pack still logged two material errors during RAFT water mask registration on both builds. Multiplayer performance has not been verified. [See the comparison, settings and limitations](BENCHMARKS.md).
 
-## Removal
+## Installation
 
-Close the game and uninstall through the manager, or remove the DLL if installed manually. You can keep the settings file. There is no persistent asset cache to clear.
+Install **Oathforge Performance** in your Valheim profile through Thunderstore. For manual installation, place one copy of `OathforgePerformance.dll` in `BepInEx/plugins` with BepInExPack for Valheim installed. Remove any older manual copy first.
 
-## Feedback
+This mod runs independently. A dedicated server does not need it. Avoid running it alongside ValPerfPatcher.
 
-[Report an issue](https://github.com/valoathbrothers/Oathforge-Performance/issues) with your game version, plugin versions, play mode and steps to reproduce it. If a log is useful, share a short excerpt after removing names, account IDs, local paths and server details. Keep save files private.
+## Settings
 
-Free, unofficial Valheim mod by OathBrothers. Developed with AI assistance. Independent of Iron Gate and Coffee Stain.
+An extra queued frame is enabled by default on eligible solo setups. It can add input delay. To turn it off, close the game and set `AllowExtraQueuedFrame = false` in `BepInEx/config/oathforge.performance.cfg`. Existing choices are respected. VSync and your frame limit stay unchanged.
+
+If a notice recommends a restart after another mod changes, close Valheim and launch it again. Oathforge never downloads code to repair an unsupported update. To remove it, disable the package and restart.
+
+## Updates and local data
+
+The adaptive checks store a small compatibility record in `BepInEx/cache/Oathforge-Performance.state`. Set `Enabled = false` in the `[Adaptive]` section of `oathforge.performance.cfg` to bypass adaptive recovery. The game and other plugins remain responsible for their own files. Oathforge applies changes in memory and does not replace other plugin DLLs.
+
+A compatible update may use the normal path until the next launch. Unrecognized code may require a future release. See the [implementation notes](REVIEW.md) for checks and fallbacks.
+
+## Reporting a problem
+
+[Open an issue](https://github.com/valoathbrothers/Oathforge-Performance/issues) with the game version, versions of affected mods, steps to reproduce and the relevant Oathforge lines from the BepInEx log. Remove names, private paths and server details before posting. Please do not attach a save.
+
+Free, unofficial Valheim mod for Windows. Developed with AI assistance.
