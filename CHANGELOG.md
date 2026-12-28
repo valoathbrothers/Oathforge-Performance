@@ -1,5 +1,11 @@
 # Oathforge Performance
 
+## 3.7.0
+
+Reduced the work needed to find seasonal objects during removal and reuse rail name hashes during supported ValheimRAFT scans.
+
+Kept the original removal order, queue settings and graphics controls. Walking FPS and long frames remain under investigation.
+
 ## 3.5.0
 
 Combined repeated checks of nearby objects in supported solo vehicle sessions. Oathforge checks for new patch owners and returns to normal behavior when a supported path changes.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Threading;
 using HarmonyLib;
@@ -37,9 +38,15 @@ namespace OathforgePerformance
         {
             string name;
             int value;
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal int Get(string current)
             {
                 if(name!=null && ReferenceEquals(name,current)){hits++;return value;}
+                return Miss(current);
+            }
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private int Miss(string current)
+            {
                 // Keep null handling and any changed name on the game's own path.
                 int result=StringExtensionMethods.GetStableHashCode(current);
                 value=result;
@@ -47,8 +54,11 @@ namespace OathforgePerformance
                 return result;
             }
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int Relay(string s)=>running?relay.Get(s):StringExtensionMethods.GetStableHashCode(s);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int Station(string s)=>running?station.Get(s):StringExtensionMethods.GetStableHashCode(s);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int Vehicle(string s)=>running?vehicle.Get(s):StringExtensionMethods.GetStableHashCode(s);
         static bool Bare(MethodBase m)=>m!=null && !(Harmony.GetPatchInfo(m)?.Owners.Count>0);
         static bool IsOurHook(Patch patch,string name)

@@ -1,8 +1,16 @@
-# Oathforge Performance 3.5 code review
+# Oathforge Performance 3.7 code review
 
-The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.5.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
+The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.7.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
 
-## Updates in 3.5
+## Updates in 3.7
+
+[OrderedRemoval](src/OrderedRemoval.cs) compares four neighboring slots per iteration, then handles the remaining entries individually. It tests reference identity and returns the first match. The original ordered removal still runs. Disable `SeasonalRemoval` to compare behavior.
+
+[RailHashes](src/RailHashes.cs) separates uncommon string conversion from the repeated checks for three rail names. Existing scan boundaries, thread ownership, fallback logic and order remain in place. Disable `RailScanHashes` to compare behavior.
+
+The release keeps the previous queue depth, worker eligibility and graphics controls.
+
+## Retained from 3.5
 
 [ViewScan](src/ViewScan.cs) recognizes a reviewed pair of vehicle and watcher callbacks. It combines repeated view traversal in closed solo play, checks live objects and falls back on stale views, pending recovery or competing ownership. Set `VehicleScan = false` to opt out. [RaftReview](src/RaftReview.cs) checks the loaded assembly pair.
 
@@ -12,7 +20,7 @@ The [package](manifest.json) contains one client plugin, `OathforgePerformance.d
 
 The adaptive checks store a small compatibility record in `BepInEx/cache/Oathforge-Performance.state`. Set `Enabled = false` in the `[Adaptive]` section of `oathforge.performance.cfg` to bypass adaptive recovery. The game and other plugins remain responsible for their own files. Oathforge applies changes in memory and does not replace other plugin DLLs.
 
-A compatible update may use the normal path until the next launch. Unrecognized code may require a future release. See the [implementation notes](REVIEW.md) for checks and fallbacks.
+A compatible update may use the normal path until the next launch. Unrecognized code may require a future release.
 
 ## What changes at runtime
 
@@ -50,8 +58,6 @@ The plugin attempts to release these settings on focus loss, leaving the eligibl
 ## Files and data
 
 BepInEx loads `BepInEx/plugins/OathforgePerformance.dll` and reads or generates `BepInEx/config/oathforge.performance.cfg`. On a fresh profile BepInEx creates defaults. Existing configurations are left to the loader, so package installation does not ship a replacement settings file. Diagnostics use the BepInEx log. The plugin keeps reusable buffers in memory and does not build a persistent asset cache. It does not replace game or mod DLLs on disk, download executable code or implement a save-file writer. Ordinary gameplay still saves through Valheim.
-
-
 
 ## Scope of verification
 

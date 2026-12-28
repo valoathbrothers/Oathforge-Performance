@@ -1,4 +1,4 @@
-# Oathforge Performance 3.5.0. Build locally without installing or launching Valheim.
+# Oathforge Performance 3.7.0. Build locally without installing or launching Valheim.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Game,
@@ -14,7 +14,7 @@ param(
     [string]$VehicleFixture
 )
 $ErrorActionPreference='Stop'
-$expected='D2A2F54AE6A6F5119668F58BFD5BBF1A07BCF7D64E3F1C125F5F3E06993AF794'
+$expected='726E0FDF1F716421AB4F2DC85648648941B350BCFF68B9CBE113153BF0EFB8D3'
 $managed=(Resolve-Path -LiteralPath (Join-Path $Game 'valheim_Data\Managed')).Path
 $Core=(Resolve-Path -LiteralPath $Core).Path
 $inputs=@('SoftReferenceableAssets','assembly_valheim','assembly_utils','UnityEngine',
@@ -27,7 +27,7 @@ foreach($file in (@($Csc)+$inputs)){
 $src=@(Get-ChildItem -LiteralPath "$PSScriptRoot\src" -File -Filter '*.cs' |
        Sort-Object Name | ForEach-Object FullName)
 $shared=Join-Path $PSScriptRoot 'adaptive'
-if($CheckCandidate -and $src.Count -ne 32){throw 'Expected 32 local 3.5.0 adaptive candidate sources.'}
+if($CheckCandidate -and $src.Count -ne 32){throw 'Expected 32 local 3.7.0 adaptive candidate sources.'}
 $recovery=@(Get-ChildItem -LiteralPath $shared -File -Filter '*.cs' | Sort-Object Name | ForEach-Object FullName)
 if($recovery.Count -ne 3){throw 'Expected three shared recovery sources.'}
 $src+=$recovery
@@ -40,7 +40,7 @@ $hash=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash
 Write-Output "SHA-256 $hash"
 if($CheckCandidate){
     if($hash -cne $expected){throw 'The DLL differs from the offline candidate. Check the compiler and reference versions in README.md.'}
-    Write-Output 'Verified the Oathforge Performance 3.5.0 offline DLL.'
+    Write-Output 'Verified the Oathforge Performance 3.7.0 offline DLL.'
 }
 if($Test){
     $unit=Join-Path $out 'Unit.exe'

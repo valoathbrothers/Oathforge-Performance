@@ -9,13 +9,13 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("Oathforge Performance")]
 [assembly: AssemblyProduct("Oathforge Performance")]
-[assembly: AssemblyVersion("3.5.0.0")]
-[assembly: AssemblyFileVersion("3.5.0.0")]
-[assembly: AssemblyInformationalVersion("3.5.0")]
+[assembly: AssemblyVersion("3.7.0.0")]
+[assembly: AssemblyFileVersion("3.7.0.0")]
+[assembly: AssemblyInformationalVersion("3.7.0")]
 
 namespace OathforgePerformance
 {
-    [BepInPlugin(Id,"Oathforge Performance","3.5.0")]
+    [BepInPlugin(Id,"Oathforge Performance","3.7.0")]
     public sealed class Plugin:BaseUnityPlugin
     {
         public const string Id="oathforge.performance";

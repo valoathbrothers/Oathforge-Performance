@@ -2,7 +2,7 @@
   <img src="icon.png" width="128" height="128" alt="A silver raven above a mountain ridge">
 </p>
 
-<h1 align="center">Oathforge Performance 3.5</h1>
+<h1 align="center">Oathforge Performance 3.7</h1>
 
 <p align="center">
   <strong>Keep the shadows, storms and sparks.</strong><br><br>
@@ -14,25 +14,25 @@
   <a href="THUNDERSTORE.md">Package guide</a>
 </p>
 
-Oathforge Performance helps modded Valheim spend less time repeating the same checks. Explore, build and fight with your usual textures, shadows, effects and draw distance.
+Oathforge Performance reduces repeated work as you explore a modded world. Your textures, draw distance, shadows and effects stay at the quality you selected.
 
-## What’s new in 3.5
+## What’s new in 3.7
 
-**Less repeated work around vehicles**
+**Faster seasonal cleanup**
 
-With supported versions of ValheimRAFT and ZdoWatcher, Oathforge can combine two scans of the same nearby objects in a closed solo world. It checks the live objects again on every pass and leaves vehicle recovery to the original mod.
+When Seasonality removes an object, Oathforge can find the matching entry with fewer loop steps. It still removes the first matching object and preserves the order of the others.
 
-**Safer after mod updates**
+**Less work on ships**
 
-Oathforge checks the code and other patches before using an optimization. When a check fails, the affected feature can fall back to the original behavior while independent features continue working.
+During supported ValheimRAFT rail scans, Oathforge spends less time checking the same names. The original rail updates still run in order.
 
-## Measured in a modded world
+Both changes use the existing compatibility checks. If the installed code no longer matches, the affected optimization can stay off.
 
-Two solo runs averaged **128.29 FPS walking**, **97.56 FPS against 18 enemies** and **112.43 FPS against Eikthyr** at 1080p. The earlier development build averaged 127.03 FPS walking under matching diagnostic settings.
+## In the field
 
-Area crossings still caused brief hitches. Automatic performance recording had a large cost in this setup. Results vary by hardware, world and mod list.
+Our 1080p solo walking test averaged **119.30 FPS**, up from 119.18 FPS. That small difference is inconclusive. We counted five frames over 50 ms instead of ten, but the longest frame increased from 77.50 to 81.59 ms. **120–130 FPS while walking remains a development goal.** Your results will vary.
 
-The test pack still logged two material errors during RAFT water mask registration on both builds. Multiplayer performance has not been verified. [See the comparison, settings and limitations](BENCHMARKS.md).
+The test used both Oathforge candidates together before final versioning. All 58 plugins loaded. Both the previous and updated builds logged two existing ValheimRAFT material errors. Multiplayer remains unverified. [See test conditions and frame times](BENCHMARKS.md).
 
 ## Installation
 

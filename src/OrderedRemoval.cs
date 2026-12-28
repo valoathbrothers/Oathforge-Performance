@@ -30,7 +30,16 @@ namespace OathforgePerformance
             }
             if(data!=null && data.Length>=count){
                 ++ArrayScans;
-                for(int i=0;i<count;i++)if(ReferenceEquals(data[i],target))return i;
+                // Compare in the original order, including duplicates and the short tail.
+                // Do not call Unity equality or retain the list between removals.
+                int i=0;
+                for(;i<=count-4;i+=4){
+                    if(ReferenceEquals(data[i],target))return i;
+                    if(ReferenceEquals(data[i+1],target))return i+1;
+                    if(ReferenceEquals(data[i+2],target))return i+2;
+                    if(ReferenceEquals(data[i+3],target))return i+3;
+                }
+                for(;i<count;i++)if(ReferenceEquals(data[i],target))return i;
                 return -1;
             }
             for(int i=0;i<count;i++)if(ReferenceEquals(items[i],target))return i;

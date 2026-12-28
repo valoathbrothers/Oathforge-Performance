@@ -1,8 +1,8 @@
 {
   "name": "Oathforge_Performance",
-  "version_number": "3.5.0",
+  "version_number": "3.7.0",
   "website_url": "https://github.com/valoathbrothers/Oathforge-Performance",
-  "description": "Keep the shadows, storms and sparks. Oathforge cuts repeated work as you explore and fight in modded Valheim without turning down your graphics.",
+  "description": "Keep the shadows, storms and sparks. Cut repeated work during seasonal cleanup and shipbuilding in modded Valheim without lowering your graphics settings.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

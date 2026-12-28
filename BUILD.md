@@ -1,4 +1,4 @@
-# Reproduce Oathforge Performance 3.5.0
+# Reproduce Oathforge Performance 3.7.0
 
 The build uses local references. It does not download dependencies or start Valheim. Use your own installation of the game and BepInEx. Build from the repository root in PowerShell 7 with Visual Studio 2022 Build Tools installed.
 
@@ -25,7 +25,7 @@ The compiler, references and file bytes affect the deterministic build. Pass `-C
 
 **Output** · `build/OathforgePerformance.dll`
 
-**SHA256** · `D2A2F54AE6A6F5119668F58BFD5BBF1A07BCF7D64E3F1C125F5F3E06993AF794`
+**SHA256** · `726E0FDF1F716421AB4F2DC85648648941B350BCFF68B9CBE113153BF0EFB8D3`
 
 Use `-CheckIntegrations` for the optional local integration suite with Python 3, .NET 8 and the corresponding mod fixtures. Pass `-Python` to choose an interpreter. The optional `-VehicleFixture` takes a ValheimRAFT 6.0.4 plugins directory. The optional `-EpicLootFixture` takes the path to an Epic Loot DLL. No third party DLLs are distributed.
 
