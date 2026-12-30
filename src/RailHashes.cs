@@ -41,7 +41,7 @@ namespace OathforgePerformance
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             internal int Get(string current)
             {
-                if(name!=null && ReferenceEquals(name,current)){hits++;return value;}
+                if(current!=null && ReferenceEquals(name,current)){ref long count=ref hits;count++;return value;}
                 return Miss(current);
             }
             [MethodImpl(MethodImplOptions.NoInlining)]

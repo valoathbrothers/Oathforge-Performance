@@ -79,10 +79,16 @@ namespace OathforgePerformance
             struct Row {internal object item;internal int id;internal uint stamp;}
             readonly Row[] rows=new Row[slots];
             uint generation=1;
+            internal bool Retired { get; private set; }
+            // A setter or interaction may have changed other plugins while this
+            // scan was running. End this pass locally. The next pass performs
+            // the complete compatibility review before any reuse can resume.
+            internal void Retire(){Reset();Retired=true;}
             internal void Reset(){
                 if(++generation==0){Array.Clear(rows,0,rows.Length);generation=1;}
             }
             internal bool Seen(object value,int original,int resolved){
+                if(Retired)return false;
                 if(original!=resolved)Reset();
                 ref var row=ref rows[resolved&(slots-1)];
                 if(row.stamp!=generation || row.id!=resolved)return false;
@@ -91,7 +97,7 @@ namespace OathforgePerformance
                 return true;
             }
             internal void Reject(object value,int id){
-                if(ReferenceEquals(value,null))return;
+                if(Retired || ReferenceEquals(value,null))return;
                 ref var row=ref rows[id&(slots-1)];
                 row.item=value;
                 row.id=id;
@@ -101,9 +107,22 @@ namespace OathforgePerformance
 
         static MethodInfo helper(string name)=>typeof(TraderScan).GetMethod(name,flags);
         static bool Plain(MethodBase m)=>m!=null && !(Harmony.GetPatchInfo(m)?.Owners.Count>0);
+        // The current trader build filters its live rows before testing each
+        // name. A new callback on this predicate or a string operation may
+        // invalidate an earlier negative even if the prefab is still identical.
+        internal static bool PlainNames(MethodInfo canonical,Func<MethodBase,bool> clean)
+        {
+            if(canonical==null || canonical.Module.ModuleVersionId!=Version)return false;
+            var closure=canonical.Module.Assembly.GetType("TradersExtended.TraderCoins+<>c");
+            var predicate=closure?.GetMethod("<UpdateTradersCoinsDaily>b__12_0",flags,null,new[]{typeof(ZDO)},null);
+            return predicate?.ReturnType==typeof(bool) && !predicate.IsStatic && clean(predicate) &&
+                clean(typeof(string).GetMethod("Trim",Type.EmptyTypes)) &&
+                clean(typeof(string).GetMethod("ToLowerInvariant",Type.EmptyTypes)) &&
+                clean(typeof(string).GetMethod("Replace",new[]{typeof(string),typeof(string)}));
+        }
         internal static bool Supported()
         {
-            if(!Plain(normalize) ||
+            if(!Plain(normalize) || !PlainNames(normalize,Plain) ||
                !Plain(typeof(HashSet<string>).GetMethod("Contains",new[]{typeof(string)})) ||
                !Plain(typeof(string).GetMethod("IsNullOrWhiteSpace",new[]{typeof(string)})))return false;
             if(typeof(ZDO).Module.ModuleVersionId!=game ||
@@ -153,14 +172,15 @@ namespace OathforgePerformance
         }
         static bool Duplicate(Pass pass,object prefab,int original,int actual)
         {
-            if(pass==null || !active)return false;
+            if(pass==null || !active || pass.Retired)return false;
             ++checkedRows;
+            if(original!=actual){pass.Retire();return false;}
             if(!pass.Seen(prefab,original,actual))return false;
             ++repeats;
             return true;
         }
         static void Remember(Pass pass,object prefab,int actual){pass?.Reject(prefab,actual);}
-        static void BeforeInteraction(Pass pass){if(pass!=null){pass.Reset();++possible;}}
+        static void BeforeInteraction(Pass pass){if(pass!=null){pass.Retire();++possible;}}
         static int main;
         static CodeInstruction Call(string name)=>new CodeInstruction(OpCodes.Call,helper(name));
 

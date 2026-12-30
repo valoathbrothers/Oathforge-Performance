@@ -1,4 +1,4 @@
-# Reproduce Oathforge Performance 3.7.0
+# Reproduce Oathforge Performance 3.7.1
 
 The build uses local references. It does not download dependencies or start Valheim. Use your own installation of the game and BepInEx. Build from the repository root in PowerShell 7 with Visual Studio 2022 Build Tools installed.
 
@@ -13,7 +13,7 @@ The build uses local references. It does not download dependencies or start Valh
 
 ## Compile and test
 
-Replace both example paths with your local directories. The release uses 32 files under [src](src) followed by the three files under [adaptive](adaptive). Each group uses filename order.
+Replace both example paths with your local directories. The release uses 38 files under [src](src) and three files under [adaptive](adaptive), sorted together by filename.
 
 ~~~powershell
 $game = 'D:\Games\Valheim'
@@ -25,7 +25,13 @@ The compiler, references and file bytes affect the deterministic build. Pass `-C
 
 **Output** · `build/OathforgePerformance.dll`
 
-**SHA256** · `726E0FDF1F716421AB4F2DC85648648941B350BCFF68B9CBE113153BF0EFB8D3`
+**SHA256** · `E4A432D4D6141C054E263AB6C9975F9A714810BA227F03FE60055584A781C23F`
+
+## Offline compatibility checks
+
+To test the worker plan, collision buffers, trader checks, compatibility messages and seasonal settings against the reviewed libraries, add `-CheckCompatibility -Python python` to the build command. Use 64-bit Python 3 on Windows. This optional suite runs test programs through the local Mono runtime without launching Valheim.
+
+Use an isolated copy of BepInEx. The runner looks for ValheimRAFT, Valheim Community Patch, TradersExtended and Seasonality in the package folders under `BepInEx/plugins` next to the selected core directory. [The runner](tests/check-compatibility.py) lists the exact folder names and verifies the expected binaries before loading them. A mismatched file stops the test.
 
 Use `-CheckIntegrations` for the optional local integration suite with Python 3, .NET 8 and the corresponding mod fixtures. Pass `-Python` to choose an interpreter. The optional `-VehicleFixture` takes a ValheimRAFT 6.0.4 plugins directory. The optional `-EpicLootFixture` takes the path to an Epic Loot DLL. No third party DLLs are distributed.
 

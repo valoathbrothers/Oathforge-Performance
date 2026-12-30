@@ -2,11 +2,12 @@
   <img src="icon.png" width="128" height="128" alt="A silver raven above a mountain ridge">
 </p>
 
-<h1 align="center">Oathforge Performance 3.7</h1>
+<h1 align="center">Oathforge Performance 3.7.1</h1>
 
 <p align="center">
   <strong>Keep the shadows, storms and sparks.</strong><br><br>
   Valheim · Windows client · BepInEx 5 · Experimental<br><br>
+  <a href="ROADMAP.md">4.0 roadmap</a> ·
   <a href="BENCHMARKS.md">Benchmarks</a> ·
   <a href="BUILD.md">Build from source</a> ·
   <a href="REVIEW.md">Code review</a> ·
@@ -14,25 +15,31 @@
   <a href="THUNDERSTORE.md">Package guide</a>
 </p>
 
-Oathforge Performance reduces repeated work as you explore a modded world. Your textures, draw distance, shadows and effects stay at the quality you selected.
+Oathforge Performance looks for work Valheim and its mods repeat while you travel, build and fight. It leaves your draw distance, textures, shadows, weather and effects at the settings you chose.
 
-## What’s new in 3.7
+## What changed in 3.7.1
 
-**Faster seasonal cleanup**
+**See which optimizations are working.** Look for `Performance setup` in your BepInEx log. It counts the optimizations that started. The `Skipped` lines explain when another mod already handles the same work or a method has changed. Each check applies to one optimization, so the others can still run.
 
-When Seasonality removes an object, Oathforge can find the matching entry with fewer loop steps. It still removes the first matching object and preserves the order of the others.
+**Less repeated work in busy worlds.** On supported versions of ValheimRAFT and Valheim Community Patch, Oathforge can reuse temporary storage for collision contacts while processing every contact in order. It can also reuse an unchanged tree setting in Seasonality and avoid repeating checks on objects already ruled out during a daily trader scan.
 
-**Less work on ships**
+**A different CPU setting for two scenery mods.** On eligible Windows solo clients with eight logical processors, Direct3D 11, FarLands 1.8.3 and WeatherOverhaul 1.5.4, Oathforge can use six of the seven available Unity job workers. This setting affects existing engine jobs. Creature AI, combat timing and rendering stay under their usual control.
 
-During supported ValheimRAFT rail scans, Oathforge spends less time checking the same names. The original rail updates still run in order.
+## What we measured
 
-Both changes use the existing compatibility checks. If the installed code no longer matches, the affected optimization can stay off.
+Across two pairs of solo runs with 61 plugins, walking averaged **100.32 FPS on 3.7.0 and 100.98 FPS with the 3.7.1 changes**. That difference is too small to promise a speedup. Results improved in the boss fight and mixed groups, while a group of 18 attacking enemies ran slightly slower.
 
-## In the field
+We still saw stutters at zone boundaries and two existing ValheimRAFT material errors on both builds. Multiplayer remains unverified. [See the full comparison](BENCHMARKS.md).
 
-Our 1080p solo walking test averaged **119.30 FPS**, up from 119.18 FPS. That small difference is inconclusive. We counted five frames over 50 ms instead of ten, but the longest frame increased from 77.50 to 81.59 ms. **120–130 FPS while walking remains a development goal.** Your results will vary.
+## What we’re working on for 4.0
 
-The test used both Oathforge candidates together before final versioning. All 58 plugins loaded. Both the previous and updated builds logged two existing ValheimRAFT material errors. Multiplayer remains unverified. [See test conditions and frame times](BENCHMARKS.md).
+**Smoother travel.** We’re measuring the pauses when Valheim loads objects and dungeon rooms as you cross into a new zone. The goal is to shorten those frames while keeping every object and effect visible.
+
+**Larger battles.** We’re investigating movement, physics and creature updates in crowded biomes created with Expand World Data. In the first experiment, sending part of the targeting calculation to a worker took longer than doing it on the main thread. We left the existing AI in place.
+
+**Lower CPU use with FarLands and WeatherOverhaul.** We’re looking for repeated work we can remove without reducing foliage, lighting or weather detail. We also want more optimizations to work safely alongside other mods after they update.
+
+Our 4.0 target is **a consistent 100+ FPS in the heavy test pack** with fewer long frames. A 54-creature fight still averaged 57.35 FPS in testing. [Follow the 4.0 roadmap](ROADMAP.md).
 
 ## Installation
 
@@ -42,9 +49,13 @@ This mod runs independently. A dedicated server does not need it. Avoid running 
 
 ## Settings
 
-An extra queued frame is enabled by default on eligible solo setups. It can add input delay. To turn it off, close the game and set `AllowExtraQueuedFrame = false` in `BepInEx/config/oathforge.performance.cfg`. Existing choices are respected. VSync and your frame limit stay unchanged.
+After the first launch, close Valheim and open `BepInEx/config/oathforge.performance.cfg`. Restart after making changes.
 
-If a notice recommends a restart after another mod changes, close Valheim and launch it again. Oathforge never downloads code to repair an unsupported update. To remove it, disable the package and restart.
+**Worker count.** Set `SceneryWorkers = false` to return to the earlier automatic plan. An explicit worker count or `SoloReserve = true` takes priority. Settings for optional mods appear only when applicable.
+
+**Input response.** On eligible high refresh solo clients, an extra queued frame can increase input delay. Set `AllowExtraQueuedFrame = false` to opt out. VSync and your frame limit stay unchanged.
+
+**After an update.** If the mod recommends a restart, close Valheim and launch it again. Unrecognized updates can leave one optimization disabled until we review the new code. To uninstall, disable the package and restart.
 
 ## Updates and local data
 

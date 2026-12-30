@@ -1,8 +1,8 @@
 {
   "name": "Oathforge_Performance",
-  "version_number": "3.7.0",
+  "version_number": "3.7.1",
   "website_url": "https://github.com/valoathbrothers/Oathforge-Performance",
-  "description": "Keep the shadows, storms and sparks. Cut repeated work during seasonal cleanup and shipbuilding in modded Valheim without lowering your graphics settings.",
+  "description": "Keep the storms, shadows and sparks. 3.7.1 reduces repeated work and explains skipped optimizations. For 4.0 we’re testing ways to smooth zone crossings and large battles with FarLands and WeatherOverhaul.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360"
   ]

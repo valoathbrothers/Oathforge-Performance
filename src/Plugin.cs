@@ -9,19 +9,20 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("Oathforge Performance")]
 [assembly: AssemblyProduct("Oathforge Performance")]
-[assembly: AssemblyVersion("3.7.0.0")]
-[assembly: AssemblyFileVersion("3.7.0.0")]
-[assembly: AssemblyInformationalVersion("3.7.0")]
+[assembly: AssemblyVersion("3.7.1.0")]
+[assembly: AssemblyFileVersion("3.7.1.0")]
+[assembly: AssemblyInformationalVersion("3.7.1")]
 
 namespace OathforgePerformance
 {
-    [BepInPlugin(Id,"Oathforge Performance","3.7.0")]
+    [BepInPlugin(Id,"Oathforge Performance","3.7.1")]
     public sealed class Plugin:BaseUnityPlugin
     {
         public const string Id="oathforge.performance";
         const string Boats="odinplus.TeleportBoats", Carts="odinplus.TeleportCarts";
         const string Game="b3cf4adf-0876-4019-8324-77f50fd4f5af";
         private Harmony patches;
+        private int installedFeatures, skippedFeatures;
         readonly AdaptiveRoute ships=new AdaptiveRoute(false), traders=new AdaptiveRoute(true);
         readonly System.Collections.Generic.List<Action> helperReports=new System.Collections.Generic.List<Action>();
         bool recoveryStarted;
@@ -83,13 +84,16 @@ namespace OathforgePerformance
                 if(Chainloader.PluginInfos.ContainsKey("RustyMods.Seasonality") &&
                    EnabledFor("SeasonalRemoval","Find the exact registered seasonal component before its normal ordered removal."))
                    Try("SeasonalRemoval",InstallOrderedRemoval);
+                if(Chainloader.PluginInfos.ContainsKey("RustyMods.Seasonality") &&
+                   EnabledFor("SeasonalNames","Reuse the last unchanged fall tree name setting in supported Seasonality builds. Keep every visual operation."))
+                    Try("SeasonalNames",()=>SeasonalRoute.Install(patches));
                 if(Chainloader.PluginInfos.ContainsKey("zolantris.ValheimRAFT") &&
                    Chainloader.PluginInfos.ContainsKey("zolantris.ZdoWatcher") &&
                    EnabledFor("VehicleScan","Combine two live scene scans only for supported vehicle and watcher versions in solo play."))
                     Try("VehicleScan",InstallViewScan);
                 if(EnabledFor("ObjectValues","Read each live value store once per supported game lookup, preserving absent keys and defaults."))
                     Try("ObjectValues",InstallObjectReads);
-                if(ShipScratch.Active || TraderScan.Active || ObjectReads.Current.Active!=0)
+                if(ShipScratch.Active || TraderScan.Active || SeasonalRoute.Active || ObjectReads.Current.Active!=0)
                     UnityEngine.SceneManagement.SceneManager.sceneLoaded+=ReviewRoutes;
                 if(EnabledFor("TerrainWait","In a closed solo world, prioritize an exact nearby terrain job if the main thread is already blocked on it."))
                     Try("TerrainWait",InstallTerrainWait);
@@ -159,10 +163,16 @@ namespace OathforgePerformance
                 {
                     workers.Foreground=EnabledFor("SoloForeground","Temporarily use above-normal priority for the focused local solo game thread when its existing priority is normal.");
                     workers.Reserve=Config.Bind("Optimizations","SoloReserve",false,
-                        "Experimental three-worker comparison for the verified seven-worker Windows configuration. Leave off for the four-worker baseline.").Value;
-                    Try("SoloWorkers",workers.Arm);
+                        "Experimental three-worker comparison for the verified seven-worker Windows configuration. Leave off for the automatic plan.").Value;
+                    Try("SoloWorkers",()=>{
+                        bool enabled=Config.Bind("Optimizations","SceneryWorkers",true,
+                            "On a reviewed eight-thread solo client with FarLands and WeatherOverhaul, use six of seven job workers. Disable for the original four-worker plan. SoloReserve takes precedence.").Value;
+                        workers.Scenery=Scenery40.Present(enabled,workers.Reserve);
+                        workers.Arm();
+                    });
                 }
                 if(recoveryStarted)Recovery.Seal();
+                Logger.LogInfo(CompatibilityReport.Summary(installedFeatures,skippedFeatures));
             }
             catch(Exception e)
             {
@@ -174,22 +184,30 @@ namespace OathforgePerformance
 
         private void Try(string label,Action enable)
         {
-            try { enable(); Logger.LogInfo("Active "+label); }
-            catch(Exception e){ Logger.LogInfo("Skipped "+label+": "+e.GetBaseException().Message); }
+            try { enable(); }
+            catch(Exception e){
+                ++skippedFeatures;
+                Logger.LogInfo("Skipped "+label+": "+e.GetBaseException().Message);
+                return;
+            }
+            ++installedFeatures;
+            Logger.LogInfo("Active "+label);
         }
         private void ReviewRoutes(UnityEngine.SceneManagement.Scene scene,UnityEngine.SceneManagement.LoadSceneMode mode)
         {
             ObjectReads.Boundary();
             ShipScratch.Boundary();
             TraderScan.Boundary();
+            SeasonalRoute.Boundary();
         }
 
         private static void Verify(MethodInfo method,string version)
         {
             if(method==null || method.Module.ModuleVersionId!=new Guid(version))
                 throw new NotSupportedException("unrecognized implementation");
-            if(Harmony.GetPatchInfo(method)?.Owners.Count>0)
-                throw new NotSupportedException("other patch present");
+            var hooks=Harmony.GetPatchInfo(method);
+            if(hooks?.Owners.Count>0)
+                throw new NotSupportedException(CompatibilityReport.Blocked(method,hooks));
         }
 
         private void Rewrite(MethodInfo method,Type owner,string name,Func<bool> applied)
@@ -239,8 +257,9 @@ namespace OathforgePerformance
             if(target==null || target.Module.ModuleVersionId!=new Guid(Game))throw new NotSupportedException("grounding version");
             var hooks=Harmony.GetPatchInfo(target);
             if(hooks!=null && hooks.Owners.Count!=0){
+                if(ContactRoute40.TryInstall(patches,target,hooks))return;
                 if(!SinglePrefix(hooks))
-                    throw new NotSupportedException("unrecognized grounding hooks");
+                    throw new NotSupportedException("unrecognized grounding hooks ("+CompatibilityReport.Owners(hooks)+")");
                 target=hooks.Prefixes[0].PatchMethod;
                 if(target?.DeclaringType?.FullName!="ValheimVehicles.Patches.Character_Patch" ||
                     target.Name!="OnCollisionStay" || !target.IsStatic || target.ReturnType!=typeof(bool) ||
@@ -518,7 +537,7 @@ namespace OathforgePerformance
             if(focus.Pending)CheckBoundary(focus,nameof(PackWork.Focus));
             if(horse.Pending)CheckBoundary(horse,nameof(PackWork.Horse));
         }
-        private void OnDisable(){ObjectReads.Suspend();workers.Release();frames.Release();}
+        private void OnDisable(){ObjectReads.Suspend();SeasonalRoute.Stop();ContactRoute40.Stop();workers.Release();frames.Release();}
         private void OnApplicationFocus(bool focused){if(!focused){workers.Release();frames.Release();}}
 
         private void Scene(Type type,string name,string edit,Func<bool> applied)
@@ -597,7 +616,7 @@ namespace OathforgePerformance
                 if(PackGuard.Candidate(helper,id,actual)){
                     bool evidence=PackGuard.Reviewed(plugin,id,actual,helper,method,null);
                     Logger.LogInfo("Getter proof "+helper+" matches="+evidence+" newModule="+getter);
-                    if(!evidence)throw new NotSupportedException("getter changed during review");
+                    if(!evidence)throw new NotSupportedException("getter changed during review in "+CompatibilityReport.Owner(id)+" "+actual+". Retained its original logic.");
                 }
                 if(!method.IsStatic)throw new NotSupportedException("changed helper");
                 PackWork.Applied=null;
@@ -743,6 +762,7 @@ namespace OathforgePerformance
         private int communityReads;
         private void InstallObjectReads()
         {
+            int observedCommunity=0;
             const string utilsModule="a12c5259-df2c-44c7-a06f-8aba1b23683b";
             if(typeof(Harmony).Module.ModuleVersionId!=new Guid("474744d6-5d8e-460f-a08c-d5fd82b5d65f"))
                 throw new NotSupportedException("unverified ownership observer");
@@ -762,9 +782,16 @@ namespace OathforgePerformance
                 foreach(bool output in new[]{false,true})try{
                     var last=output?type.MakeByRefType():type;
                     var method=AccessTools.DeclaredMethod(typeof(ZDOExtraData),name,new[]{z,typeof(int),last});
-                    if(method!=null && ObjectReads.CommunityRead(Harmony.GetPatchInfo(method)))
+                    var hooks=method==null?null:Harmony.GetPatchInfo(method);
+                    if(method!=null && ObjectReads.CommunityRead(hooks))
                     {
                         ++communityReads;
+                        continue;
+                    }
+                    // A new VCP build may have a different MVID or metadata token.
+                    // This only groups a refusal. It never enables a rewrite.
+                    if(hooks?.Owners.Count>0 && CompatibilityReport.ObservedAccessor(hooks)){
+                        ++observedCommunity;
                         continue;
                     }
                     Verify(method,Game);
@@ -781,6 +808,11 @@ namespace OathforgePerformance
                 }catch(NotSupportedException){
                     Logger.LogInfo("Skipped object accessor "+name+(output?" out":" default")+" due to changed method or owner.");
                 }
+            }
+            if(observedCommunity>0){
+                string reason=observedCommunity+" object reads already patched by Valheim Community Patch. Oathforge left them unchanged.";
+                if(methods.Count==0 && observedCommunity==12)throw new NotSupportedException(reason);
+                Logger.LogInfo(reason);
             }
             if(communityReads>0)Logger.LogInfo("Leaving "+communityReads+" object accessors with existing ValheimCommunityPatch hooks.");
             if(methods.Count==0)throw new NotSupportedException(communityReads==12?
@@ -847,6 +879,7 @@ namespace OathforgePerformance
             Logger.LogInfo(ShipScratch.Report());
             Logger.LogInfo(RailHashes.Report());
             Logger.LogInfo(TraderScan.Report());
+            Logger.LogInfo(ContactRoute40.Report());
             Logger.LogInfo("Solo thread raised="+workers.Raised+" returned="+workers.Returned+" declined="+workers.Declined);
             Logger.LogInfo("Solo workers original="+workers.Original+" chosen="+workers.Chosen+" applied="+workers.Applied+
                 " restored="+workers.Restored+" conflicts="+workers.Conflicts+" failures="+workers.Failures);
@@ -854,6 +887,9 @@ namespace OathforgePerformance
                 " horse="+PackWork.HorseReads+" handlers="+PackWork.HandlerRuns+" sceneChecks="+ViewScan.Checks+
                 " deferredKeySites="+InputNames.Deferred);
             Logger.LogInfo("Vehicle scan late owner fallbacks="+ViewScan.OwnerChanges);
+            Logger.LogInfo("Seasonal names checks="+SeasonalNames.Reads+" reused="+SeasonalNames.Hits+
+                " learned="+SeasonalNames.Learned+" reviews="+SeasonalRoute.Reviews+
+                " retired="+SeasonalRoute.Retired+" failures="+SeasonalNames.Faults);
             Logger.LogInfo("Vehicle comparison bulk="+ViewScan.CopyCalls+" direct="+ViewScan.DirectCalls+
                 " normalized ticks="+ViewScan.CopyTicks+"/"+ViewScan.DirectTicks);
             Logger.LogInfo("Vehicle scans="+ViewScan.Sweeps+" visited="+ViewScan.Visits+" original recovery="+ViewScan.Recovery+" errors="+ViewScan.Failures+
@@ -909,7 +945,7 @@ namespace OathforgePerformance
             workers.Disarm();
             try{
                 ViewScan.Release(); RailHashes.Clear(); ShipScratch.Clear(); TraderScan.Clear(); ContactBuffer.Clear(); EquipmentLists.Clear(); SummonInput.Clear();
-                TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Stop(); Wave.Clear();
+                TerrainWait.Clear(); EdgeLinks.Clear(); ObjectReads.Stop(); SeasonalRoute.Stop(); ContactRoute40.Stop(); Wave.Clear();
                 SurfaceBasis.Clear(); ZonePaths.Reset(); RoomReturn.Clear();
             }finally{
                 if(patches!=null){patches.UnpatchSelf();patches=null;}

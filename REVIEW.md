@@ -1,14 +1,26 @@
-# Oathforge Performance 3.7 code review
+# Oathforge Performance 3.7.1 code review
 
-The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.7.0. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
+The [package](manifest.json) contains one client plugin, `OathforgePerformance.dll`. BepInEx registers `oathforge.performance` version 3.7.1. The [build instructions](BUILD.md) include the expected DLL hash and offline checks.
 
-## Updates in 3.7
+## Updates in 3.7.1
+
+[CompatibilityReport](src/CompatibilityReport.cs) summarizes successful and skipped registrations. A recognized owner can explain a skip. Recognizing a name alone never grants permission to change a method.
+
+[ContactRoute40](src/ContactRoute40.cs) checks the specific ValheimRAFT and Valheim Community Patch collision hooks before reusing exact sized contact arrays. The route preserves the contact count and order. Disable `ContactBuffer` to opt out.
+
+[SetterProof](src/SetterProof.cs) reviews the prefab index callbacks used alongside [TraderScan](src/TraderScan.cs). Only a repeated negative result in the same eligible scan can avoid another trader check. The game's prefab read, migration and index updates still run.
+
+[SeasonalRoute](src/SeasonalRoute.cs) and [SeasonalNames](src/SeasonalNames.cs) reuse the split names for an unchanged setting. They retain no list owned by Seasonality. Color and rendering operations still run. Disable `SeasonalNames` to opt out.
+
+[Scenery40](src/Scenery40.cs) selects a different count for existing Unity jobs under the conditions below. AI still runs on its original thread.
+
+## Earlier updates in 3.7.0
 
 [OrderedRemoval](src/OrderedRemoval.cs) compares four neighboring slots per iteration, then handles the remaining entries individually. It tests reference identity and returns the first match. The original ordered removal still runs. Disable `SeasonalRemoval` to compare behavior.
 
 [RailHashes](src/RailHashes.cs) separates uncommon string conversion from the repeated checks for three rail names. Existing scan boundaries, thread ownership, fallback logic and order remain in place. Disable `RailScanHashes` to compare behavior.
 
-The release keeps the previous queue depth, worker eligibility and graphics controls.
+Version 3.7.0 kept the previous queue depth, worker eligibility and graphics controls.
 
 ## Retained from 3.5
 
@@ -51,7 +63,8 @@ A matching plugin name alone does not establish compatibility. Depending on the 
 
 - `SoloWorkers` defaults on. It can request four Unity workers when the current count is the supported default.
 - `SoloForeground` defaults on. The Windows calls `GetCurrentThread` and `GetThreadPriority` inspect the calling thread. The plugin can temporarily raise that thread from normal to above normal priority.
-- `SoloReserve` defaults off. It selects an experimental three-worker option on the supported seven-worker setup.
+- `SceneryWorkers` defaults on. With seven default workers and Direct3D 11, active FarLands 1.8.3 and WeatherOverhaul 1.5.4 can select six workers on an eligible solo client. The automatic fallback uses the existing worker plan.
+- `SoloReserve` takes priority and defaults off. It selects an experimental three-worker option on the supported seven-worker setup.
 
 The plugin attempts to release these settings on focus loss, leaving the eligible session, disabling the component or quitting. It checks for conflicting changes before resetting them. Set `SoloWorkers` and `SoloForeground` to `false` with the game closed to opt out. Restart the game after changing settings.
 

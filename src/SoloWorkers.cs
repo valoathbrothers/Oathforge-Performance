@@ -16,7 +16,7 @@ namespace OathforgePerformance
         private int owned,ready;
         private bool raised,resetPending,priorityPending,stopped;
         private int retries=3;
-        internal bool Foreground,Reserve;
+        internal bool Foreground,Reserve,Scenery;
         internal int Raised,Returned,Declined;
         [DllImport("kernel32.dll")] private static extern IntPtr GetCurrentThread();
         [DllImport("kernel32.dll")] private static extern int GetThreadPriority(IntPtr thread);
@@ -102,7 +102,7 @@ namespace OathforgePerformance
             if(!Enabled || stopped || Owns || !focused)return;
             try{
                 Original=settings.Count;
-                Chosen=Plan(processors,Original,maximum,false,Reserve);
+                Chosen=Scenery40.Plan(processors,Original,maximum,false,Reserve,Scenery);
                 if(Chosen==0){Enabled=false;return;}
                 owned=Chosen;
                 settings.Count=Chosen;

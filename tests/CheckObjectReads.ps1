@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory)][string]$Core,
     [string]$Cache=(Join-Path $env:APPDATA 'Thunderstore Mod Manager/DataFolder/Valheim/cache'),
     [string]$OutputDirectory=(Join-Path (Split-Path -Parent $PSScriptRoot) 'build/object-tests'),
-    [string]$Python=(Join-Path $HOME '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'),
+    [string]$Python='python',
     [string]$Csc='C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe'
 )
 $ErrorActionPreference='Stop'

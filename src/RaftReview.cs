@@ -101,7 +101,7 @@ namespace OathforgePerformance
                 body.ExceptionHandlingClauses.Count==0 && body.LocalVariables.All(x=>!x.IsPinned) &&
                 body.LocalVariables.Select(x=>x.LocalType).SequenceEqual(locals);
         }
-        static bool Shape(List<CodeInstruction> code,string expected)
+        internal static bool Shape(List<CodeInstruction> code,string expected)
         {
             if(code==null)return false;
             var pattern=expected.Split(' ');
@@ -122,7 +122,7 @@ namespace OathforgePerformance
             }
             return code.SelectMany(x=>x.labels).All(mark=>targets.Remove(mark)) && targets.Count==0;
         }
-        static bool Local(CodeInstruction instruction,int index,Type type) =>
+        internal static bool Local(CodeInstruction instruction,int index,Type type) =>
             instruction.operand is LocalBuilder slot && slot.LocalIndex==index && slot.LocalType==type && !slot.IsPinned;
         internal static bool Query(MethodInfo method,List<CodeInstruction> code)
         {
@@ -181,9 +181,10 @@ namespace OathforgePerformance
             if(t?.FullName!="ValheimCommunityPatch.Patches.Performance.ZdoPrefabIndexPatch+SetPrefabHook" ||
                post.PatchMethod?.DeclaringType!=t)return false;
             var key=t.Module.ModuleVersionId;
-            return (key==new Guid("12af0995-c16b-45c8-a5e0-5ec6a9ef3692") || key==new Guid("e5dc3e30-2dae-48aa-be10-b067f1e87652")) &&
-                pre.PatchMethod==t.GetMethod("Prefix",Static,null,new[]{typeof(ZDO),typeof(int).MakeByRefType()},null) &&
-                post.PatchMethod==t.GetMethod("Postfix",Static,null,new[]{typeof(ZDO),typeof(int)},null);
+            if(pre.PatchMethod!=t.GetMethod("Prefix",Static,null,new[]{typeof(ZDO),typeof(int).MakeByRefType()},null) ||
+               post.PatchMethod!=t.GetMethod("Postfix",Static,null,new[]{typeof(ZDO),typeof(int)},null))return false;
+            return key==new Guid("12af0995-c16b-45c8-a5e0-5ec6a9ef3692") || key==new Guid("e5dc3e30-2dae-48aa-be10-b067f1e87652") ||
+                SetterProof.Live(pre.PatchMethod,post.PatchMethod);
         }
         internal static MethodInfo Resolver(Assembly a) => a?.GetType("ValheimVehicles.Prefabs.PrefabRegistryController")
             ?.GetMethod("ResolveAliasedHash",Static,null,new[]{typeof(int)},null);

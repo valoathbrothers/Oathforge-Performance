@@ -1,5 +1,13 @@
 # Oathforge Performance
 
+## 3.7.1
+
+Added a startup summary that explains which optimizations are active and why some are skipped.
+
+Reduced repeated work in supported collision, trader and seasonal checks. Added a reversible worker setting for eligible solo clients using FarLands and WeatherOverhaul.
+
+Walking averages changed little in the 61 plugin test. Crowded fights and zone crossings remain priorities for 4.0. Creature AI and graphics settings are unchanged.
+
 ## 3.7.0
 
 Reduced the work needed to find seasonal objects during removal and reuse rail name hashes during supported ValheimRAFT scans.

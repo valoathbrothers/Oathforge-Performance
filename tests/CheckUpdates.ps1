@@ -4,20 +4,21 @@ param(
   [Parameter(Mandatory)][string]$Game,
   [Parameter(Mandatory)][string]$Core,
   [Parameter(Mandatory)][string]$Cache,
-  [string]$Python=(Join-Path $HOME '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'),
+  [string]$Python='python',
   [string]$OutputDirectory=(Join-Path (Split-Path -Parent $PSScriptRoot) 'build'),
   [string]$Csc='C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn\csc.exe'
 )
 $ErrorActionPreference='Stop'
 $base=Split-Path -Parent $PSScriptRoot
 $out=[IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)).FullName
+$sources=@(Get-ChildItem -LiteralPath "$base/src","$base/adaptive" -Filter '*.cs' -File | Sort-Object Name | ForEach-Object FullName)
 $runner="$out/ObservedIntegrations.exe"
 $m=Join-Path $Game 'valheim_Data/Managed'
 $flags=@('/nologo','/deterministic+','/optimize+','/warnaserror+',"/r:$Core/Mono.Cecil.dll","/r:$Core/0Harmony.dll","/r:$Core/BepInEx.dll")
-foreach($lib in 'assembly_valheim','assembly_utils','UnityEngine','UnityEngine.CoreModule','UnityEngine.PhysicsModule','netstandard'){
+foreach($lib in 'assembly_valheim','assembly_utils','UnityEngine','UnityEngine.CoreModule','UnityEngine.PhysicsModule','UnityEngine.AIModule','SoftReferenceableAssets','netstandard'){
   $flags+="/r:$m/$lib.dll"
 }
-& $Csc @flags /target:exe "/out:$runner" "$base/src/RailHashes.cs" "$base/src/TraderScan.cs" "$base/src/ShipScratch.cs" "$base/src/RaftReview.cs" "$base/src/ObjectReads.cs" "$PSScriptRoot/ObservedIntegrations.cs"
+& $Csc @flags /target:exe "/out:$runner" @sources "$PSScriptRoot/ObservedIntegrations.cs"
 if($LASTEXITCODE){throw 'Update checks did not compile'}
 [IO.File]::WriteAllText("$out/ObservedIntegrations.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
 $jotunn=Join-Path (Split-Path -Parent $Core) 'plugins/ValheimModding-Jotunn/Jotunn.dll'
@@ -47,7 +48,7 @@ foreach($v in '5.1.4','6.0.4'){
     if($LASTEXITCODE){throw "Changed RAFT $v"}
 }
 $rail="$out/RailHashTests.exe"
-& $Csc @flags /target:exe "/out:$rail" "$base/src/RailHashes.cs" "$base/src/TraderScan.cs" "$base/src/ShipScratch.cs" "$base/src/RaftReview.cs" "$PSScriptRoot/RailHashTests.cs"
+& $Csc @flags /target:exe "/out:$rail" @sources "$PSScriptRoot/RailHashTests.cs"
 if($LASTEXITCODE){throw 'Rail checks did not compile'}
 [IO.File]::WriteAllText("$out/RailHashTests.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}')
 & dotnet $rail $Core $m "$Cache/zolantris-ValheimRAFT/6.0.4/plugins"
@@ -73,7 +74,7 @@ foreach($scenario in 'good','alias','mixed'){
     if($LASTEXITCODE){throw "Mono synthetic probe failed for $scenario"}
 }
 $costs=Join-Path $out 'RouteCosts.exe'
-& $Csc @flags /target:exe "/out:$costs" "$base/src/ShipScratch.cs" "$base/src/RaftReview.cs" "$PSScriptRoot/RouteCosts.cs"
+& $Csc @flags /target:exe "/out:$costs" @sources "$PSScriptRoot/RouteCosts.cs"
 if($LASTEXITCODE){throw 'Could not compile ship storage checks'}
 [IO.File]::WriteAllText("$out/RouteCosts.runtimeconfig.json",'{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"},"configProperties":{"System.Runtime.TieredCompilation":false}}}')
 & dotnet $costs $Core $m
